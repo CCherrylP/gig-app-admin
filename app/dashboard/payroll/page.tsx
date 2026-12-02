@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoneyTabs, PayrollSwitch } from "@/components/dashboard/section-tabs";
+import { MoneyTabs } from "@/components/dashboard/section-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -177,7 +177,6 @@ export default function PayrollPage() {
     // padding the table runs into the edge of the pane.
     <div className="flex flex-col gap-6 p-6">
       <MoneyTabs />
-      <PayrollSwitch />
       <PageHeader
         title="Payroll by shift"
         description="Pay workers through the bank, then mark the shifts as paid here."

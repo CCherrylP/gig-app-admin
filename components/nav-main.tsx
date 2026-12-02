@@ -195,14 +195,14 @@ function NavCollapsible({
                   <span className="flex-1 truncate">{child.title}</span>
                   {child.fresh != null && child.fresh > 0 && (
                     <span
-                      className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-4 text-white"
+                      className="shrink-0 rounded-full bg-destructive px-1.5 text-xs font-bold leading-5 text-white"
                       aria-label={`${child.fresh} new`}
                     >
                       {child.fresh > 99 ? "99+" : child.fresh} new
                     </span>
                   )}
                   {child.badge != null && child.badge > 0 && (
-                    <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold tabular-nums text-primary">
+                    <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-xs font-bold leading-5 tabular-nums text-primary">
                       {child.badge}
                     </span>
                   )}

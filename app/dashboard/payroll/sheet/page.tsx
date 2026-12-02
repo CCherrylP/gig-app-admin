@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoneyTabs, PayrollSwitch } from "@/components/dashboard/section-tabs";
+import { MoneyTabs } from "@/components/dashboard/section-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -194,7 +194,6 @@ export default function PayoutSheetPage() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <MoneyTabs />
-      <PayrollSwitch />
       <PageHeader
         title="Payroll by person"
         description="One line per worker, showing the amount owed and the shifts it covers."

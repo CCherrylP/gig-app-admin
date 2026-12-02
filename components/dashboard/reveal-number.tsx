@@ -26,7 +26,7 @@ export function RevealNumber({ value }: { value: string | null | undefined }) {
           event.stopPropagation();
           setShown((previous) => !previous);
         }}
-        className="text-[11px] text-muted-foreground underline hover:text-foreground"
+        className="text-xs font-semibold text-primary underline underline-offset-2 hover:text-foreground"
       >
         {shown ? "Hide" : "Show"}
       </button>

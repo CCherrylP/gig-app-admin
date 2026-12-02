@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChartLineData01Icon } from "@hugeicons/core-free-icons";
 
-import { MoneyTabs } from "@/components/dashboard/section-tabs";
+import { ReportsTabs } from "@/components/dashboard/section-tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, PageHeader, TableShell, TableSkeleton } from "@/components/dashboard/data-views";
 import { filterSelectClass } from "@/components/dashboard/form";
@@ -61,7 +61,7 @@ export default function SalesPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6">
-      <MoneyTabs />
+      <ReportsTabs />
       <PageHeader
         title="Sales"
         description="Every signed-off shift, with the bill, the fee kept and any referral earned. Accounts receive 10% only where an agency referral was paid."

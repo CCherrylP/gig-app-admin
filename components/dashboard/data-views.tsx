@@ -157,7 +157,7 @@ export function InfoRow({
         <HugeiconsIcon icon={icon} size={16} strokeWidth={1.5} />
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs uppercase tracking-wide text-muted-foreground">
           {label}
         </span>
         <span className="truncate text-sm font-medium">{value ?? "—"}</span>
@@ -199,7 +199,7 @@ export function StatCard({
             <HugeiconsIcon icon={icon} strokeWidth={1.8} className="size-4.5" />
           </span>
         </div>
-        <CardTitle className="text-3xl font-semibold tabular-nums">
+        <CardTitle className="font-heading text-3xl font-extrabold tabular-nums tracking-tight">
           {count}
         </CardTitle>
         {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
@@ -303,7 +303,7 @@ export function QueuePanel({
                   ) : (
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
                         waitTone(row.waitedHours),
                       )}
                     >
@@ -400,8 +400,11 @@ export function PageHeader({
           </span>
         )}
         <div>
-          <h1 className="font-heading text-2xl font-semibold">{title}</h1>
-          {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          {/* Nunito at 800, the app's heading weight. */}
+          <h1 className="font-heading text-2xl font-extrabold tracking-tight">{title}</h1>
+          {description && (
+            <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{description}</p>
+          )}
         </div>
       </div>
       {children}
@@ -440,15 +443,15 @@ export function FilterTabs<T extends string>({
           onClick={() => onChange(option.value)}
           aria-pressed={value === option.value}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+            "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors",
             value === option.value
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-background text-primary shadow-sm"
               : "text-muted-foreground hover:text-foreground",
           )}
         >
           {option.label}
           {option.count != null && option.count > 0 && (
-            <span className="rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold tabular-nums text-primary">
+            <span className="rounded-full bg-primary/10 px-1.5 text-xs font-bold tabular-nums text-primary">
               {option.count}
             </span>
           )}
@@ -635,7 +638,7 @@ const CARD_BODY = cn(
   "[&>tr[data-span]]:col-span-full",
   // each cell as a block, its column's name above it
   "[&>tr>td]:block [&>tr>td]:w-full [&>tr>td]:p-0! [&>tr>td]:text-left!",
-  "[&>tr>td[data-label]]:before:mb-1 [&>tr>td[data-label]]:before:block [&>tr>td[data-label]]:before:text-[10px] [&>tr>td[data-label]]:before:font-medium [&>tr>td[data-label]]:before:uppercase [&>tr>td[data-label]]:before:tracking-wide [&>tr>td[data-label]]:before:text-muted-foreground [&>tr>td[data-label]]:before:content-[attr(data-label)]",
+  "[&>tr>td[data-label]]:before:mb-1 [&>tr>td[data-label]]:before:block [&>tr>td[data-label]]:before:text-xs [&>tr>td[data-label]]:before:font-medium [&>tr>td[data-label]]:before:uppercase [&>tr>td[data-label]]:before:tracking-wide [&>tr>td[data-label]]:before:text-muted-foreground [&>tr>td[data-label]]:before:content-[attr(data-label)]",
   // the actions sit along the bottom edge, whatever height the card is
   "[&>tr>td:last-child:not(:first-child)]:mt-auto [&>tr>td:last-child:not(:first-child)]:border-t [&>tr>td:last-child:not(:first-child)]:pt-3!",
 );

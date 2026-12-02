@@ -1,4 +1,5 @@
 import {
+  Analytics01Icon,
   BuildingIcon,
   Calendar03Icon,
   Camera01Icon,
@@ -28,26 +29,41 @@ import type { IconType } from "@/components/dashboard/data-views";
 
 export type SectionLook = { icon: IconType; tint: string };
 
+// THE APP'S SIX PASTELS, not sixteen Tailwind hues. These are gig-app's FUN
+// swatches (constants/colors.ts) — mint, sky, lavender, lemon, pig pink, peach —
+// plus its indigo wash, so the admin's colour reads as AdHoc's. Each pastel is
+// shared by places that belong together (all the money places are mint), which
+// keeps the colour meaningful with a sixth of the hues.
+//
 // Every class spelled out in full: Tailwind only ships classes it can find
-// written down in the source, so a `bg-${hue}-100` built at runtime would
-// silently render with no colour at all.
+// written down in the source, so a class built at runtime would silently render
+// with no colour at all.
+const MINT = "bg-[#DDF7EA] text-[#16704A] dark:bg-[#16704A]/25 dark:text-[#7FE0B0]";
+const SKY = "bg-[#DFF0FF] text-[#1F5FA8] dark:bg-[#1F5FA8]/25 dark:text-[#9CCBFF]";
+const LAVENDER = "bg-[#ECE6FF] text-[#5B3FB8] dark:bg-[#5B3FB8]/30 dark:text-[#C7B6FF]";
+const LEMON = "bg-[#FFF4C7] text-[#7A5A00] dark:bg-[#7A5A00]/30 dark:text-[#FFDB70]";
+const PINK = "bg-[#FFE8EE] text-[#A8355A] dark:bg-[#A8355A]/30 dark:text-[#FFB3C6]";
+const PEACH = "bg-[#FFEBD6] text-[#8F4A00] dark:bg-[#8F4A00]/30 dark:text-[#FFC58A]";
+const INDIGO = "bg-secondary text-secondary-foreground";
+
 export const LOOKS = {
-  employers: { icon: BuildingIcon, tint: "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300" },
-  identity: { icon: UserShield01Icon, tint: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" },
-  certificates: { icon: CheckmarkBadge01Icon, tint: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" },
-  attendance: { icon: Camera01Icon, tint: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300" },
-  appeals: { icon: Legal01Icon, tint: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300" },
-  invoices: { icon: Invoice01Icon, tint: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" },
-  payouts: { icon: Wallet01Icon, tint: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300" },
-  postReports: { icon: Flag01Icon, tint: "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300" },
-  support: { icon: InboxIcon, tint: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/40 dark:text-fuchsia-300" },
-  candidates: { icon: UserGroupIcon, tint: "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" },
-  reputation: { icon: StarIcon, tint: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" },
-  referrals: { icon: UserMultipleIcon, tint: "bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300" },
-  shifts: { icon: Calendar03Icon, tint: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" },
-  money: { icon: ChartLineData01Icon, tint: "bg-lime-100 text-lime-700 dark:bg-lime-900/40 dark:text-lime-300" },
-  payroll: { icon: Money03Icon, tint: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" },
-  config: { icon: Settings02Icon, tint: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  employers: { icon: BuildingIcon, tint: SKY },
+  identity: { icon: UserShield01Icon, tint: LAVENDER },
+  certificates: { icon: CheckmarkBadge01Icon, tint: LAVENDER },
+  attendance: { icon: Camera01Icon, tint: SKY },
+  appeals: { icon: Legal01Icon, tint: PEACH },
+  invoices: { icon: Invoice01Icon, tint: MINT },
+  payouts: { icon: Wallet01Icon, tint: MINT },
+  postReports: { icon: Flag01Icon, tint: PEACH },
+  support: { icon: InboxIcon, tint: PINK },
+  candidates: { icon: UserGroupIcon, tint: PINK },
+  reputation: { icon: StarIcon, tint: LEMON },
+  referrals: { icon: UserMultipleIcon, tint: PINK },
+  shifts: { icon: Calendar03Icon, tint: SKY },
+  money: { icon: ChartLineData01Icon, tint: MINT },
+  payroll: { icon: Money03Icon, tint: MINT },
+  reports: { icon: Analytics01Icon, tint: INDIGO },
+  config: { icon: Settings02Icon, tint: INDIGO },
 } satisfies Record<string, SectionLook>;
 
 /** Which look a page wears, by its address. Longest prefix wins, so
@@ -71,6 +87,8 @@ const BY_PATH: [string, SectionLook][] = (
     ["/dashboard/referrals", LOOKS.referrals],
     ["/dashboard/shifts", LOOKS.shifts],
     ["/dashboard/money", LOOKS.money],
+    ["/dashboard/sales", LOOKS.money],
+    ["/dashboard/reports", LOOKS.reports],
     ["/dashboard/config", LOOKS.config],
   ] as [string, SectionLook][]
 ).sort((a, b) => b[0].length - a[0].length);

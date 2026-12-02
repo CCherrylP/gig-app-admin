@@ -20,19 +20,23 @@ import {
   CheckmarkBadge01Icon,
   UserGroupIcon,
   InboxIcon,
-  ChartLineData01Icon,
+  Analytics01Icon,
   Calendar03Icon,
   Settings02Icon,
-  FileSecurityIcon,
-  UserShield01Icon,
-  Login01Icon,
+  Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import Logo from "./common/Logo";
 import { useAdminCounts } from "@/hooks/use-admin-counts";
 import { freshIn, useSeen } from "@/lib/seen-counts";
 import { getCachedUser } from "@/lib/auth";
 import { REVIEW_TABS, REVIEW_URLS, reviewTotal } from "@/components/dashboard/review-tabs";
-import { INBOX_TABS, MONEY_TABS, PEOPLE_TABS, urlsOf } from "@/components/dashboard/section-tabs";
+import {
+  INBOX_TABS,
+  MONEY_TABS,
+  PEOPLE_TABS,
+  REPORTS_TABS,
+  urlsOf,
+} from "@/components/dashboard/section-tabs";
 
 // Grouped by what staff need to do — and the groups are OPEN, listing every
 // page inside them.
@@ -79,25 +83,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       match: REVIEW_URLS,
       icon: <HugeiconsIcon icon={CheckmarkBadge01Icon} strokeWidth={2} />,
       badge: reviewTotal(counts),
-      // ONLY THE QUEUES WITH SOMETHING IN THEM.
-      //
-      // This group is a worklist, and an empty queue is not work — seven
-      // children where four are zero makes somebody read seven lines to find
-      // the three that matter. Listing only the live ones turns the group into
-      // the answer to "what is waiting", which is the question it is asked.
-      //
-      // Nothing becomes unreachable. The tab bar at the top of the section
-      // still carries all seven, so an empty queue is one click away whenever
-      // somebody wants its history rather than its backlog — and the group
-      // header itself still opens the section.
-      //
-      // While the counts are still loading they are all undefined, so this
-      // shows the full list rather than flashing an empty group and then
-      // filling in; a nav that rearranges itself a second after it draws is
-      // worse than one that starts complete and narrows.
-      children: REVIEW_TABS.filter(
-        (tab) => counts === undefined || (counts[tab.count] ?? 0) > 0,
-      ).map((tab) => ({
+      // EVERY QUEUE, always. Listing only the busy ones meant that once they
+      // were all worked down, the review pages vanished from the menu and could
+      // only be found from Home or the bell. A queue at zero carries no badge,
+      // so the ones with work still stand out — and the menu no longer
+      // rearranges itself as counts change.
+      children: REVIEW_TABS.map((tab) => ({
         title: tab.label,
         url: tab.url,
         badge: counts?.[tab.count],
@@ -142,7 +133,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Money",
       url: MONEY_TABS[0].url,
       match: urlsOf(MONEY_TABS),
-      icon: <HugeiconsIcon icon={ChartLineData01Icon} strokeWidth={2} />,
+      icon: <HugeiconsIcon icon={Wallet01Icon} strokeWidth={2} />,
       children: MONEY_TABS.map((tab) => ({
         title: tab.label,
         url: tab.url,
@@ -150,24 +141,33 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       })),
     },
     {
-      title: "Settings",
+      title: "Reports",
+      url: REPORTS_TABS[0].url,
+      match: urlsOf(REPORTS_TABS),
+      icon: <HugeiconsIcon icon={Analytics01Icon} strokeWidth={2} />,
+      children: REPORTS_TABS.map((tab) => ({
+        title: tab.label,
+        url: tab.url,
+        match: tab.match,
+      })),
+    },
+  ];
+
+  // THE RUNNING-THE-ADMIN PAGES, folded under one label at the bottom. They
+  // are visited rarely and by few people, and four top-level rows of them made
+  // the menu twice as long as the daily work above it.
+  const system: NavItem[] = [
+    {
+      title: "Admin",
       url: "/dashboard/config",
+      match: ["/dashboard/config", "/dashboard/admins", "/dashboard/audit", "/dashboard/sign-ins"],
       icon: <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} />,
-    },
-    {
-      title: "Admins",
-      url: "/dashboard/admins",
-      icon: <HugeiconsIcon icon={UserShield01Icon} strokeWidth={2} />,
-    },
-    {
-      title: "Audit log",
-      url: "/dashboard/audit",
-      icon: <HugeiconsIcon icon={FileSecurityIcon} strokeWidth={2} />,
-    },
-    {
-      title: "Sign-ins",
-      url: "/dashboard/sign-ins",
-      icon: <HugeiconsIcon icon={Login01Icon} strokeWidth={2} />,
+      children: [
+        { title: "Settings", url: "/dashboard/config" },
+        { title: "Admins", url: "/dashboard/admins" },
+        { title: "Audit log", url: "/dashboard/audit" },
+        { title: "Sign-ins", url: "/dashboard/sign-ins" },
+      ],
     },
   ];
 
@@ -184,6 +184,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={items} />
+        {/* Its own group, so it sits apart from the daily work above. */}
+        <NavMain items={system} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

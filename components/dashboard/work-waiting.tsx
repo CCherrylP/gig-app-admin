@@ -156,7 +156,7 @@ export function WorkWaiting() {
                   </span>
                   {/* What arrived since this queue was last opened. */}
                   {fresh > 0 && (
-                    <span className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-4 text-white">
+                    <span className="shrink-0 rounded-full bg-destructive px-1.5 text-xs font-bold leading-5 text-white">
                       {fresh} new
                     </span>
                   )}
