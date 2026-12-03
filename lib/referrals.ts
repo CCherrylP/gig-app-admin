@@ -59,6 +59,8 @@ export interface CreateReferralBody {
   /** Exactly one of these. */
   companyUen?: string;
   candidateEmail?: string;
+  /** The candidate's user id, where a screen has it instead of an email. */
+  candidateId?: string;
 }
 
 export interface AdminCommission {

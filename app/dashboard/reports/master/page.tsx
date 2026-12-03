@@ -41,7 +41,7 @@ import {
   type MasterReportRow,
 } from "@/lib/master-report";
 import { currentMonth, monthLabel, recentMonths } from "@/lib/reports";
-import { listReferralStaff } from "@/lib/referrals";
+import { createReferral, listReferralStaff } from "@/lib/referrals";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +89,9 @@ function Share({
 export default function MasterReportPage() {
   const [month, setMonth] = useState(currentMonth);
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<MasterReportRow | null>(null);
+  // The KEY, not the row, so the open form sees the row as it is after a refetch
+  // (e.g. once a TA is tied to the worker from inside it).
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const months = useMemo(() => recentMonths(13), []);
 
   const { data, isLoading } = useQuery({
@@ -115,6 +117,8 @@ export default function MasterReportPage() {
       ].some((value) => value?.toLowerCase().includes(needle));
     });
   }, [data, search]);
+
+  const editing = data?.rows.find((row) => rowKey(row) === editingKey) ?? null;
 
   const figures = useMemo(() => rows.map((row) => figuresOf(row)), [rows]);
   const totals = useMemo(() => totalsOf(figures), [figures]);
@@ -232,11 +236,11 @@ export default function MasterReportPage() {
             }
           />
         ) : (
-          <MasterTable rows={rows} totals={totals} onEdit={setEditing} />
+          <MasterTable rows={rows} totals={totals} onEdit={(row) => setEditingKey(rowKey(row))} />
         )}
       </Card>
 
-      <EditDialog month={month} row={editing} onClose={() => setEditing(null)} />
+      <EditDialog month={month} row={editing} onClose={() => setEditingKey(null)} />
     </div>
   );
 }
@@ -627,17 +631,7 @@ function EditDialog({
               </FormField>
             </div>
 
-            {row.suggestedTaHolder ? (
-              <FormNote>
-                <span className="font-semibold text-foreground">TA: {row.suggestedTaHolder}</span>, who referred
-                this worker. They are both the TA (payroll) and the TA (candidate holder).
-              </FormNote>
-            ) : (
-              <FormNote tone="warning">
-                No TA referral is tied to this worker, so the TA columns have no name. Tie one under Referrals and it
-                appears here on its own.
-              </FormNote>
-            )}
+            <TieTa row={row} />
 
             {preview && preview.invoiceCents != null ? (
               <div className="rounded-lg border bg-muted/40 p-4">
@@ -718,6 +712,80 @@ function PreviewLine({
       <dd className={cn("tabular-nums", strong && "font-bold")}>
         <Cash cents={cents} />
       </dd>
+    </div>
+  );
+}
+
+/** The worker's TA, from their referral, and a way to tie one right here.
+ *  Both TA columns on the report read this referral, so it is the only TA input. */
+function TieTa({ row }: { row: MasterReportRow }) {
+  const queryClient = useQueryClient();
+  const [picked, setPicked] = useState("");
+  const [changing, setChanging] = useState(false);
+
+  const { data: staff } = useQuery({ queryKey: ["referrals", "staff"], queryFn: listReferralStaff });
+  const tas = (staff ?? [])
+    // A referral is set by code, so a TA without one cannot be picked yet.
+    .filter((person) => person.team === "ta" && person.code)
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+
+  const tie = useMutation({
+    mutationFn: () => createReferral({ code: picked, candidateId: row.candidateId }),
+    onSuccess: async () => {
+      setPicked("");
+      setChanging(false);
+      // Every month's report and the Referrals page show this tie.
+      await queryClient.invalidateQueries({ queryKey: ["reports", "master"] });
+      void queryClient.invalidateQueries({ queryKey: ["referrals"] });
+      toast.success("TA tied to this worker");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not tie that TA"),
+  });
+
+  if (row.suggestedTaHolder && !changing) {
+    return (
+      <FormNote>
+        <span className="font-semibold text-foreground">TA: {row.suggestedTaHolder}</span>, who referred this
+        worker. They are both the TA (payroll) and the TA (candidate holder).{" "}
+        <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setChanging(true)}>
+          Change TA
+        </button>
+      </FormNote>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+        {changing ? "Tie this worker to a different TA" : "No TA is tied to this worker yet"}
+      </p>
+      <p className="text-sm text-amber-900/80 dark:text-amber-200/80">
+        Pick the TA who referred them. They become both TA (payroll) and TA (candidate holder) on every month&rsquo;s
+        report.{changing && " This replaces the current TA, and their referral rewards count from today."}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="TA"
+          className={cn(selectClass, "w-auto min-w-56 bg-background")}
+          value={picked}
+          onChange={(event) => setPicked(event.target.value)}
+        >
+          <option value="">{tas.length ? "Choose a TA…" : "No TA staff yet"}</option>
+          {tas.map((person) => (
+            <option key={person.userId} value={person.code}>
+              {person.name ?? person.email ?? person.code}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" disabled={!picked || tie.isPending} onClick={() => tie.mutate()}>
+          {tie.isPending ? "Saving…" : "Tie to TA"}
+        </Button>
+        {changing && (
+          <Button size="sm" variant="ghost" onClick={() => setChanging(false)}>
+            Cancel
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
