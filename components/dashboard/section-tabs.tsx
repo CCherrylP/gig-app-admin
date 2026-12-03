@@ -151,6 +151,8 @@ export const REPORTS_TABS: SectionTab[] = [
   { label: "Overview", url: "/dashboard/reports" },
   { label: "Money", url: "/dashboard/money" },
   { label: "Sales", url: "/dashboard/sales" },
+  // Profit per worker per job, with the invoice and BD/TA names typed in.
+  { label: "Master report", url: "/dashboard/reports/master" },
 ];
 
 /** Every page in a section, for highlighting it in the sidebar. */

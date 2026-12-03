@@ -120,14 +120,10 @@ function NavCollapsible({
   const childActive = children.some(
     (c) => pathname === c.url || (c.match?.some((u) => pathname.startsWith(u)) ?? false),
   );
-  // OPEN BY DEFAULT, not closed-until-you-are-already-inside.
-  //
-  // A group that starts shut only helps somebody who already knows what is in
-  // it, which is exactly the person who did not need the sidebar. Everybody
-  // else gets a label like "Money" and has to open it to find out whether
-  // Payroll lives there. Folding one away is still a click for anybody who
-  // wants the space back.
-  const [open, setOpen] = React.useState(true);
+  // CLOSED ON LOAD, every group — the menu starts as one short list of
+  // sections, and a group opens when it is clicked. The badge on a closed
+  // group still says when something inside it is waiting.
+  const [open, setOpen] = React.useState(false);
   const [prevChildActive, setPrevChildActive] = React.useState(childActive);
 
   // Auto-expand when navigating to one of the children (e.g. via a direct link).
