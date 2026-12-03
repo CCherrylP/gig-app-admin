@@ -587,7 +587,7 @@ function Row({
             <span className="truncate text-xs text-muted-foreground">
               {payout.method}
             </span>
-            <RevealNumber value={payout.number} />
+            <RevealNumber value={payout.number} candidateId={row.candidateId} />
 
             {/* WHETHER ANYBODY HAS CHECKED THE NUMBER IS THEIRS, right under
                 the number somebody is about to copy into a bank app. It does

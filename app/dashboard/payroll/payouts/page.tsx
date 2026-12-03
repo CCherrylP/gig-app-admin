@@ -47,6 +47,7 @@ import { VERIFICATION_LABEL } from "@/lib/reports";
 import { relative } from "@/lib/format";
 import { RevealNumber } from "@/components/dashboard/reveal-number";
 import { bankCode } from "@/lib/bank-file";
+import { ApiError } from "@/lib/api";
 
 // DOES THIS PAYNOW NUMBER BELONG TO THE PERSON WE ARE ABOUT TO PAY.
 //
@@ -121,7 +122,7 @@ export default function PayoutChecksPage() {
 
   const mutation = useMutation({
     mutationFn: ({ account, verification }: Decision) =>
-      reviewPayout(account.candidateId, verification, note.trim() || undefined),
+      reviewPayout(account.candidateId, verification, account.updatedAt, note.trim() || undefined),
     onSuccess: (_result, { verification }) => {
       // Every tab, and payroll too — the state is drawn beside the number on
       // the pay run, and a decision here has to move it there.
@@ -136,6 +137,11 @@ export default function PayoutChecksPage() {
       );
     },
     onError: (error: Error) => {
+      // The details changed under the reviewer: close and reload so they check the new ones.
+      if (error instanceof ApiError && error.code === "CHANGED_SINCE") {
+        setDecision(null);
+        queryClient.invalidateQueries({ queryKey: ["payouts"] });
+      }
       toast.error(error.message || "Could not save the decision.");
     },
   });
@@ -279,7 +285,7 @@ export default function PayoutChecksPage() {
                   <td className="px-4 py-3">
                     <div className="flex min-w-0 flex-col">
                       <div className="truncate">
-                        <RevealNumber value={account.number} />
+                        <RevealNumber value={account.number} candidateId={account.candidateId} />
                       </div>
                       <span className="truncate text-xs text-muted-foreground">
                         {account.holderName ?? "No name given"}
@@ -303,8 +309,7 @@ export default function PayoutChecksPage() {
                     <div className="truncate font-mono text-xs text-muted-foreground select-all">
                       {account.candidatePhone ?? "—"}
                     </div>
-                    {account.candidatePhone &&
-                      !account.number.endsWith(account.candidatePhone.replace(/\D/g, "").slice(-8)) && (
+                    {account.candidatePhone && account.samePhone === false && (
                         // Not an error — paying into a family member's PayNow is
                         // legitimate and common. It is the case where the
                         // screenshot actually matters, so it is worth saying out
@@ -432,8 +437,13 @@ export default function PayoutChecksPage() {
                   You are confirming the screenshot shows{" "}
                   <span className="font-medium">{decision?.account.holderName ?? "this person"}</span>{" "}
                   registered to{" "}
-                  <span className="font-mono">{decision?.account.number}</span>. Payroll will show
-                  it as checked from now on.
+                  {decision && (
+                    <RevealNumber
+                      value={decision.account.number}
+                      candidateId={decision.account.candidateId}
+                    />
+                  )}
+                  . Payroll will show it as checked from now on.
                 </>
               ) : (
                 <>
