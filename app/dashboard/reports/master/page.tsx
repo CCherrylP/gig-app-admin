@@ -98,10 +98,10 @@ export default function MasterReportPage() {
         f.projectName,
         f.employeeName,
         row.companyName,
-        row.inputs.bd1Name,
-        row.inputs.bd2Name,
-        row.inputs.taPayrollName,
-        row.inputs.taHolderName,
+        f.bd1Name,
+        f.bd2Name,
+        f.taPayrollName,
+        f.taHolderName,
       ].some((value) => value?.toLowerCase().includes(needle));
     });
   }, [data, search]);
@@ -358,16 +358,16 @@ function MasterTable({
                   )}
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={row.inputs.bd1Name} cents={f.bd1Cents} />
+                  <Share name={f.bd1Name} cents={f.bd1Cents} />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={row.inputs.bd2Name} cents={f.bd2Cents} />
+                  <Share name={f.bd2Name} cents={f.bd2Cents} />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={row.inputs.taPayrollName} cents={f.taPayrollCents} />
+                  <Share name={f.taPayrollName} cents={f.taPayrollCents} />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={row.inputs.taHolderName} cents={f.taHolderCents} />
+                  <Share name={f.taHolderName} cents={f.taHolderCents} />
                 </td>
                 <td className={cn(TD, "text-right")}>
                   <Button size="sm" variant={missing ? "default" : "outline"} onClick={() => onEdit(row)}>
@@ -566,8 +566,17 @@ function EditDialog({
             </FormField>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="BD 1" htmlFor="m-bd1">
-                <Input id="m-bd1" value={draft.bd1Name} onChange={set("bd1Name")} placeholder="Name" />
+              <FormField
+                label="BD 1"
+                htmlFor="m-bd1"
+                hint={row.suggestedBd1 ? "Blank uses the BD who referred this company." : undefined}
+              >
+                <Input
+                  id="m-bd1"
+                  value={draft.bd1Name}
+                  onChange={set("bd1Name")}
+                  placeholder={row.suggestedBd1 ?? "Name"}
+                />
               </FormField>
               <FormField label="BD 2" htmlFor="m-bd2" hint="Only if two BDs share it.">
                 <Input id="m-bd2" value={draft.bd2Name} onChange={set("bd2Name")} placeholder="Name" />
@@ -580,12 +589,16 @@ function EditDialog({
                   placeholder="Name"
                 />
               </FormField>
-              <FormField label="TA (candidate holder)" htmlFor="m-ta-hold">
+              <FormField
+                label="TA (candidate holder)"
+                htmlFor="m-ta-hold"
+                hint={row.suggestedTaHolder ? "Blank uses the TA who referred this worker." : undefined}
+              >
                 <Input
                   id="m-ta-hold"
                   value={draft.taHolderName}
                   onChange={set("taHolderName")}
-                  placeholder="Name"
+                  placeholder={row.suggestedTaHolder ?? "Name"}
                 />
               </FormField>
             </div>
@@ -607,24 +620,24 @@ function EditDialog({
                     </dd>
                   </div>
                   <PreviewLine
-                    label={draft.bd1Name.trim() || "BD 1"}
+                    label={preview.bd1Name || "BD 1"}
                     hint={preview.bd2Cents == null ? "50% of net profit" : "25% of net profit (half of 50%)"}
                     cents={preview.bd1Cents}
                   />
                   {preview.bd2Cents != null && (
                     <PreviewLine
-                      label={draft.bd2Name.trim() || "BD 2"}
+                      label={preview.bd2Name || "BD 2"}
                       hint="25% of net profit (half of 50%)"
                       cents={preview.bd2Cents}
                     />
                   )}
                   <PreviewLine
-                    label={draft.taPayrollName.trim() || "TA (payroll)"}
+                    label={preview.taPayrollName || "TA (payroll)"}
                     hint="10% of net profit"
                     cents={preview.taPayrollCents}
                   />
                   <PreviewLine
-                    label={draft.taHolderName.trim() || "TA (candidate holder)"}
+                    label={preview.taHolderName || "TA (candidate holder)"}
                     hint="40% of net profit"
                     cents={preview.taHolderCents}
                   />

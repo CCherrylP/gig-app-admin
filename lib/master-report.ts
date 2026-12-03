@@ -26,6 +26,10 @@ export interface MasterReportRow {
   companyName: string;
   suggestedProject: string;
   suggestedEmployee: string;
+  /** The TA who referred this worker, from the referrals list. */
+  suggestedTaHolder: string | null;
+  /** The BD who brought in the company, from the referrals list. */
+  suggestedBd1: string | null;
   /** e.g. ['09:00–18:00']. */
   shiftTimes: string[];
   days: number;
@@ -69,6 +73,11 @@ export const RATES = {
 export interface MasterFigures {
   projectName: string;
   employeeName: string;
+  /** The names after falling back to the referrals list. */
+  bd1Name: string | null;
+  bd2Name: string | null;
+  taPayrollName: string | null;
+  taHolderName: string | null;
   dailyPayCents: number;
   /** Gross salary = nett salary = total cost. */
   costCents: number;
@@ -93,9 +102,16 @@ export function figuresOf(row: MasterReportRow, inputs: MasterReportInputs = row
   const cost = row.payCents;
   const invoice = inputs.invoiceCents;
 
+  const bd1Name = inputs.bd1Name?.trim() || row.suggestedBd1 || null;
+  const bd2Name = inputs.bd2Name?.trim() || null;
+
   const base = {
     projectName: inputs.projectName?.trim() || row.suggestedProject,
     employeeName: inputs.employeeName?.trim() || row.suggestedEmployee,
+    bd1Name,
+    bd2Name,
+    taPayrollName: inputs.taPayrollName?.trim() || null,
+    taHolderName: inputs.taHolderName?.trim() || row.suggestedTaHolder || null,
     dailyPayCents: row.days > 0 ? Math.round(cost / row.days) : 0,
     costCents: cost,
     invoiceCents: invoice,
@@ -120,7 +136,7 @@ export function figuresOf(row: MasterReportRow, inputs: MasterReportInputs = row
   const net = grossProfit - accounts;
 
   const bdShare = Math.round(net * RATES.bd);
-  const twoBds = filled(inputs.bd1Name) && filled(inputs.bd2Name);
+  const twoBds = filled(bd1Name) && filled(bd2Name);
   const bd1 = twoBds ? Math.round(bdShare / 2) : bdShare;
 
   return {
@@ -232,13 +248,13 @@ export async function downloadMasterXlsx(report: MasterReport) {
         cash(f.accountsCents),
         cash(f.netProfitCents),
         f.marginPercent == null ? { value: "" } : { value: f.marginPercent, type: Number },
-        text(row.inputs.bd1Name),
+        text(f.bd1Name),
         cash(f.bd1Cents),
-        text(row.inputs.bd2Name),
+        text(f.bd2Name),
         cash(f.bd2Cents),
-        text(row.inputs.taPayrollName),
+        text(f.taPayrollName),
         cash(f.taPayrollCents),
-        text(row.inputs.taHolderName),
+        text(f.taHolderName),
         cash(f.taHolderCents),
       ];
     }),
