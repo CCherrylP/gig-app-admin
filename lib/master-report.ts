@@ -110,8 +110,10 @@ export function figuresOf(row: MasterReportRow, inputs: MasterReportInputs = row
     employeeName: inputs.employeeName?.trim() || row.suggestedEmployee,
     bd1Name,
     bd2Name,
-    taPayrollName: inputs.taPayrollName?.trim() || null,
-    taHolderName: inputs.taHolderName?.trim() || row.suggestedTaHolder || null,
+    // BOTH TA columns are the TA tied to the worker by a referral, never typed:
+    // the TA who brought the worker in is the one who holds and pays them.
+    taPayrollName: row.suggestedTaHolder,
+    taHolderName: row.suggestedTaHolder,
     dailyPayCents: row.days > 0 ? Math.round(cost / row.days) : 0,
     costCents: cost,
     invoiceCents: invoice,

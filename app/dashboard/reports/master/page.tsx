@@ -16,7 +16,7 @@ import {
 
 import { ReportsTabs } from "@/components/dashboard/section-tabs";
 import { EmptyState, PageHeader, SearchInput, StatCard } from "@/components/dashboard/data-views";
-import { DialogBody, FormField, FormNote, filterSelectClass } from "@/components/dashboard/form";
+import { DialogBody, FormField, FormNote, filterSelectClass, selectClass } from "@/components/dashboard/form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,7 @@ import {
   type MasterReportRow,
 } from "@/lib/master-report";
 import { currentMonth, monthLabel, recentMonths } from "@/lib/reports";
+import { listReferralStaff } from "@/lib/referrals";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -64,11 +65,20 @@ function Cash({ cents, strong }: { cents: number | null; strong?: boolean }) {
 }
 
 /** A name with its amount under it, for the BD and TA columns. */
-function Share({ name, cents }: { name: string | null; cents: number | null }) {
+function Share({
+  name,
+  cents,
+  missing = "No name yet",
+}: {
+  name: string | null;
+  cents: number | null;
+  /** What to say when there is no name. */
+  missing?: string;
+}) {
   if (!name && cents == null) return <span className="text-muted-foreground">—</span>;
   return (
     <div className="flex flex-col">
-      <span className={cn("truncate", !name && "text-muted-foreground")}>{name || "No name yet"}</span>
+      <span className={cn("truncate", !name && "text-[#8F4A00]")}>{name || missing}</span>
       <span className="text-xs text-muted-foreground">
         <Cash cents={cents} />
       </span>
@@ -364,10 +374,10 @@ function MasterTable({
                   <Share name={f.bd2Name} cents={f.bd2Cents} />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={f.taPayrollName} cents={f.taPayrollCents} />
+                  <Share name={f.taPayrollName} cents={f.taPayrollCents} missing="No TA referral" />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={f.taHolderName} cents={f.taHolderCents} />
+                  <Share name={f.taHolderName} cents={f.taHolderCents} missing="No TA referral" />
                 </td>
                 <td className={cn(TD, "text-right")}>
                   <Button size="sm" variant={missing ? "default" : "outline"} onClick={() => onEdit(row)}>
@@ -438,8 +448,6 @@ interface Draft {
   invoice: string;
   bd1Name: string;
   bd2Name: string;
-  taPayrollName: string;
-  taHolderName: string;
 }
 
 const draftOf = (row: MasterReportRow): Draft => ({
@@ -448,8 +456,6 @@ const draftOf = (row: MasterReportRow): Draft => ({
   invoice: row.inputs.invoiceCents == null ? "" : (row.inputs.invoiceCents / 100).toFixed(2),
   bd1Name: row.inputs.bd1Name ?? "",
   bd2Name: row.inputs.bd2Name ?? "",
-  taPayrollName: row.inputs.taPayrollName ?? "",
-  taHolderName: row.inputs.taHolderName ?? "",
 });
 
 /** '1,250.50' → 125050 cents. Blank is null; anything else unreadable is undefined. */
@@ -491,8 +497,9 @@ function EditDialog({
           invoiceCents,
           bd1Name: orNull(draft.bd1Name),
           bd2Name: orNull(draft.bd2Name),
-          taPayrollName: orNull(draft.taPayrollName),
-          taHolderName: orNull(draft.taHolderName),
+          // Not typed: both TA columns come from the worker's referral.
+          taPayrollName: null,
+          taHolderName: null,
         }
       : null;
 
@@ -513,7 +520,24 @@ function EditDialog({
     onError: (error: Error) => toast.error(error.message || "Could not save that row"),
   });
 
-  const set = (field: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement>) =>
+  // The BD staff, for the two BD dropdowns. Same list as Referrals > Staff.
+  const { data: staff } = useQuery({
+    queryKey: ["referrals", "staff"],
+    queryFn: listReferralStaff,
+    enabled: !!row,
+  });
+  const bdNames = [
+    ...new Set(
+      (staff ?? [])
+        .filter((person) => person.team === "bd" && person.name)
+        .map((person) => person.name as string),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+  /** The list, plus a name saved before it was on the list, so it is not silently lost. */
+  const bdOptions = (current: string) =>
+    current && !bdNames.includes(current) ? [current, ...bdNames] : bdNames;
+
+  const set = (field: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setDraft((current) => (current ? { ...current, [field]: event.target.value } : current));
 
   const preview = row && inputs ? figuresOf(row, inputs) : null;
@@ -569,39 +593,51 @@ function EditDialog({
               <FormField
                 label="BD 1"
                 htmlFor="m-bd1"
-                hint={row.suggestedBd1 ? "Blank uses the BD who referred this company." : undefined}
+                hint={
+                  row.suggestedBd1
+                    ? `Default is ${row.suggestedBd1}, who referred this company.`
+                    : "Nobody is recorded as referring this company."
+                }
               >
-                <Input
-                  id="m-bd1"
-                  value={draft.bd1Name}
-                  onChange={set("bd1Name")}
-                  placeholder={row.suggestedBd1 ?? "Name"}
-                />
+                <select id="m-bd1" className={selectClass} value={draft.bd1Name} onChange={set("bd1Name")}>
+                  <option value="">
+                    {row.suggestedBd1 ? `${row.suggestedBd1} (company referral)` : "No BD"}
+                  </option>
+                  {bdOptions(draft.bd1Name)
+                    .filter((name) => name !== row.suggestedBd1)
+                    .map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
               </FormField>
-              <FormField label="BD 2" htmlFor="m-bd2" hint="Only if two BDs share it.">
-                <Input id="m-bd2" value={draft.bd2Name} onChange={set("bd2Name")} placeholder="Name" />
-              </FormField>
-              <FormField label="TA (payroll)" htmlFor="m-ta-pay">
-                <Input
-                  id="m-ta-pay"
-                  value={draft.taPayrollName}
-                  onChange={set("taPayrollName")}
-                  placeholder="Name"
-                />
-              </FormField>
-              <FormField
-                label="TA (candidate holder)"
-                htmlFor="m-ta-hold"
-                hint={row.suggestedTaHolder ? "Blank uses the TA who referred this worker." : undefined}
-              >
-                <Input
-                  id="m-ta-hold"
-                  value={draft.taHolderName}
-                  onChange={set("taHolderName")}
-                  placeholder={row.suggestedTaHolder ?? "Name"}
-                />
+              <FormField label="BD 2" htmlFor="m-bd2" hint="Only if two BDs share it. Each then gets half.">
+                <select id="m-bd2" className={selectClass} value={draft.bd2Name} onChange={set("bd2Name")}>
+                  <option value="">No second BD</option>
+                  {bdOptions(draft.bd2Name)
+                    // Not the same person twice.
+                    .filter((name) => name !== (draft.bd1Name || row.suggestedBd1))
+                    .map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               </FormField>
             </div>
+
+            {row.suggestedTaHolder ? (
+              <FormNote>
+                <span className="font-semibold text-foreground">TA: {row.suggestedTaHolder}</span>, who referred
+                this worker. They are both the TA (payroll) and the TA (candidate holder).
+              </FormNote>
+            ) : (
+              <FormNote tone="warning">
+                No TA referral is tied to this worker, so the TA columns have no name. Tie one under Referrals and it
+                appears here on its own.
+              </FormNote>
+            )}
 
             {preview && preview.invoiceCents != null ? (
               <div className="rounded-lg border bg-muted/40 p-4">
