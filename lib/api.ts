@@ -67,12 +67,14 @@ export async function fetchWithAuth<T>(
   // whose admin has just been taken away, which is the case the API's
   // read-the-role-off-the-row rule exists to make immediate. Both end here.
   // Except MFA_REQUIRED: the account is fine, it just needs a two-factor code.
+  // And SAME_ADMIN: a top up needs a second admin, which is not a dead session.
   if (res.status === 403) {
     const error = await errorFrom(res);
     if (error.code === "MFA_REQUIRED") {
       window.location.replace(MFA_PATH);
       throw error;
     }
+    if (error.code === "SAME_ADMIN") throw error;
     return endSession();
   }
   if (res.status === 401) return endSession();

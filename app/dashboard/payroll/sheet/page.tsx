@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MoneyTabs, PayrollSwitch } from "@/components/dashboard/section-tabs";
+import { MoneyTabs } from "@/components/dashboard/section-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -50,6 +50,7 @@ import {
   downloadPayrollXlsx,
   hours,
   listPayroll,
+  listPayrollForExport,
   markPayrollPaid,
   markedPaidMessage,
   monthLabel,
@@ -181,6 +182,18 @@ export default function PayoutSheetPage() {
       ),
   });
 
+  // The screen has masked numbers, so the CSV re-reads the range with full ones.
+  const exportCsv = useMutation({
+    mutationFn: async () => {
+      const full = await listPayrollForExport(range, company || undefined);
+      const wanted = new Set(shown.map((person) => person.candidateId));
+      const people = byCandidate(full.rows).filter((person) => wanted.has(person.candidateId));
+      downloadCsv(`adhoc-sheet-${rangeLabel(range)}.csv`, sheetCsv(people, range));
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Could not build the CSV."),
+  });
+
   const toggle = (candidateId: string) =>
     setOpen((current) => {
       const next = new Set(current);
@@ -194,7 +207,6 @@ export default function PayoutSheetPage() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <MoneyTabs />
-      <PayrollSwitch />
       <PageHeader
         title="Payroll by person"
         description="One line per worker, showing the amount owed and the shifts it covers."
@@ -260,12 +272,10 @@ export default function PayoutSheetPage() {
 
           <Button
             variant="outline"
-            onClick={() =>
-              downloadCsv(`adhoc-sheet-${rangeLabel(range)}.csv`, sheetCsv(shown, range))
-            }
-            disabled={shown.length === 0}
+            onClick={() => exportCsv.mutate()}
+            disabled={shown.length === 0 || exportCsv.isPending}
           >
-            CSV
+            {exportCsv.isPending ? "Building…" : "CSV"}
           </Button>
 
           {/* Every row in the range, not the search — a search is for finding
@@ -514,7 +524,7 @@ function PersonRows({
               <span className="truncate text-xs text-muted-foreground">
                 {person.payout.method}
               </span>
-              <RevealNumber value={person.payout.number} />
+              <RevealNumber value={person.payout.number} candidateId={person.candidateId} />
               {person.payout.kind === "bank" && person.payout.holder && (
                 <span className="truncate text-xs text-muted-foreground">
                   {person.payout.holder}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MoneyTabs } from "@/components/dashboard/section-tabs";
+import { ReportsTabs } from "@/components/dashboard/section-tabs";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -65,7 +65,7 @@ export default function MoneyPage() {
   return (
     // p-6 and gap-6, matching every other page on this dashboard.
     <div className="flex flex-col gap-6 p-6">
-      <MoneyTabs />
+      <ReportsTabs />
       <PageHeader
         title="Overview"
         description="Payments received, revenue earned and amounts still owed."

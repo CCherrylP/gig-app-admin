@@ -180,7 +180,7 @@ function ThreadRow({
             {categoryLabel(thread.category)}
           </span>
           {thread.unreadCount > 0 && (
-            <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground">
+            <span className="inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">
               {thread.unreadCount}
             </span>
           )}

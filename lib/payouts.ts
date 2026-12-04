@@ -24,7 +24,10 @@ export interface PayoutAccount {
   candidatePhone: string | null;
 
   kind: "paynow" | "bank";
+  /** Masked, e.g. "•••• 4567". The full number comes from `payoutFullNumber`. */
   number: string;
+  /** Whether the payout number ends with the mobile on their account. */
+  samePhone?: boolean;
   bank: string | null;
   holderName: string | null;
 
@@ -71,15 +74,21 @@ export function payoutProof(candidateId: string) {
   return fetchWithAuth<{ url: string }>(`/admin/payouts/${candidateId}/proof`);
 }
 
-/** Approve or refuse. A refusal needs a reason — the candidate reads it, and a
- *  no with no reason produces the same upload again. */
+/** One person's full payout number. The API logs every call. */
+export function payoutFullNumber(candidateId: string) {
+  return fetchWithAuth<{ number: string }>(`/admin/payouts/${candidateId}/number`);
+}
+
+/** Approve or refuse what was on screen. `updatedAt` is the row the reviewer saw;
+ *  the API answers CHANGED_SINCE if the details changed after that. */
 export function reviewPayout(
   candidateId: string,
   verification: "verified" | "rejected",
+  updatedAt: string,
   note?: string,
 ) {
   return fetchWithAuth<{ payout: PayoutAccount }>(`/admin/payouts/${candidateId}`, {
     method: "PATCH",
-    body: JSON.stringify({ verification, ...(note ? { note } : {}) }),
+    body: JSON.stringify({ verification, updatedAt, ...(note ? { note } : {}) }),
   });
 }

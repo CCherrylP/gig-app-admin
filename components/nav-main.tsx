@@ -120,14 +120,10 @@ function NavCollapsible({
   const childActive = children.some(
     (c) => pathname === c.url || (c.match?.some((u) => pathname.startsWith(u)) ?? false),
   );
-  // OPEN BY DEFAULT, not closed-until-you-are-already-inside.
-  //
-  // A group that starts shut only helps somebody who already knows what is in
-  // it, which is exactly the person who did not need the sidebar. Everybody
-  // else gets a label like "Money" and has to open it to find out whether
-  // Payroll lives there. Folding one away is still a click for anybody who
-  // wants the space back.
-  const [open, setOpen] = React.useState(true);
+  // CLOSED ON LOAD, every group — the menu starts as one short list of
+  // sections, and a group opens when it is clicked. The badge on a closed
+  // group still says when something inside it is waiting.
+  const [open, setOpen] = React.useState(false);
   const [prevChildActive, setPrevChildActive] = React.useState(childActive);
 
   // Auto-expand when navigating to one of the children (e.g. via a direct link).
@@ -195,14 +191,14 @@ function NavCollapsible({
                   <span className="flex-1 truncate">{child.title}</span>
                   {child.fresh != null && child.fresh > 0 && (
                     <span
-                      className="shrink-0 rounded-full bg-red-500 px-1.5 text-[10px] font-semibold leading-4 text-white"
+                      className="shrink-0 rounded-full bg-destructive px-1.5 text-xs font-bold leading-5 text-white"
                       aria-label={`${child.fresh} new`}
                     >
                       {child.fresh > 99 ? "99+" : child.fresh} new
                     </span>
                   )}
                   {child.badge != null && child.badge > 0 && (
-                    <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-[10px] font-semibold tabular-nums text-primary">
+                    <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-xs font-bold leading-5 tabular-nums text-primary">
                       {child.badge}
                     </span>
                   )}

@@ -65,7 +65,7 @@ export function SectionTabs({
 
   return (
     <nav aria-label={title} className="flex flex-col gap-3">
-      <h1 className="font-heading text-2xl font-semibold">{title}</h1>
+      <h1 className="font-heading text-2xl font-extrabold tracking-tight">{title}</h1>
 
       <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
         {visible.map((tab) => {
@@ -134,49 +134,31 @@ export const PEOPLE_TABS: SectionTab[] = [
   { label: "Reviews & blocks", url: "/dashboard/reputation" },
 ];
 
+// MONEY IS THE MONEY THAT MOVES: paying workers, chasing invoices, paying
+// referrers. The summaries that only describe money live under Reports.
 export const MONEY_TABS: SectionTab[] = [
-  { label: "Overview", url: "/dashboard/money" },
   // Opens on one line per person, the view you pay from.
-  { label: "Payroll", url: "/dashboard/payroll/sheet", match: ["/dashboard/payroll"] },
+  { label: "Payroll", url: "/dashboard/payroll/sheet" },
+  // Its own tab, where it used to be reachable only from the small By person /
+  // By shift switch on the payroll pages.
+  { label: "Payroll by shift", url: "/dashboard/payroll" },
   { label: "Invoices", url: "/dashboard/invoices" },
   { label: "Referrals", url: "/dashboard/referrals" },
+];
+
+// How the business is doing. Read-only: nothing on these pages changes money.
+export const REPORTS_TABS: SectionTab[] = [
+  { label: "Overview", url: "/dashboard/reports" },
+  { label: "Money", url: "/dashboard/money" },
   { label: "Sales", url: "/dashboard/sales" },
+  // Profit per worker per job, with the invoice and BD/TA names typed in.
+  { label: "Master report", url: "/dashboard/reports/master" },
 ];
 
 /** Every page in a section, for highlighting it in the sidebar. */
 export const urlsOf = (tabs: SectionTab[]) => tabs.flatMap((tab) => [tab.url, ...(tab.match ?? [])]);
 
-/** The two views of payroll: one line per person to pay, or one per shift. */
-export function PayrollSwitch() {
-  const pathname = usePathname();
-  const views = [
-    { label: "By person", url: "/dashboard/payroll/sheet" },
-    { label: "By shift", url: "/dashboard/payroll" },
-  ];
-
-  return (
-    <div className="inline-flex self-start rounded-lg border border-border bg-muted/40 p-1">
-      {views.map((view) => {
-        const active = pathname === view.url;
-
-        return (
-          <Link
-            key={view.url}
-            href={view.url}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "rounded-md px-3 py-1 text-sm transition-colors",
-              active ? "bg-background font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {view.label}
-          </Link>
-        );
-      })}
-    </div>
-  );
-}
-
 export const InboxTabs = () => <SectionTabs title="Inbox" tabs={INBOX_TABS} />;
 export const PeopleTabs = () => <SectionTabs title="People" tabs={PEOPLE_TABS} />;
 export const MoneyTabs = () => <SectionTabs title="Money" tabs={MONEY_TABS} />;
+export const ReportsTabs = () => <SectionTabs title="Reports" tabs={REPORTS_TABS} />;

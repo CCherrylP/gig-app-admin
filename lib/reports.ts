@@ -54,9 +54,8 @@ export interface PayrollRow {
    *  they need different things typed in — PayNow wants the mobile, a bank
    *  wants bank + account + the name on it. */
   payoutKind: "paynow" | "bank" | null;
-  /** THE FULL NUMBER — the mobile on PayNow, the account number on a bank
-   *  transfer. Not masked: this screen exists so somebody can make the
-   *  transfer, and nobody can pay `·4821`. See the note in the API contract. */
+  /** "•••• 4821" on screen. Full from `listPayrollForExport` and the bank export.
+   *  RevealNumber fetches one person's full number when asked. */
   payoutNumber: string | null;
   /** Bank transfers only. Null on PayNow, where the bank is looked up from the
    *  number rather than chosen. */
@@ -149,6 +148,15 @@ const rangeQuery = (range: DateRange) =>
 export function listPayroll(range: DateRange, company?: string) {
   const query = rangeQuery(range);
   if (company) query.set("company", company);
+
+  return fetchWithAuth<PayrollResponse>(`/admin/reports/payroll?${query}`);
+}
+
+/** The same report with full bank numbers, for the CSV people are paid from. Logged by the API. */
+export function listPayrollForExport(range: DateRange, company?: string) {
+  const query = rangeQuery(range);
+  if (company) query.set("company", company);
+  query.set("reveal", "1");
 
   return fetchWithAuth<PayrollResponse>(`/admin/reports/payroll?${query}`);
 }
@@ -388,7 +396,7 @@ export interface Payout {
   kind: "paynow" | "bank";
   /** 'PayNow' or the bank's name. */
   method: string;
-  /** The mobile, or the account number. Full. */
+  /** The mobile, or the account number. Masked unless the rows came from an export. */
   number: string;
   /** Who the account is in the name of. */
   holder: string | null;

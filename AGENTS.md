@@ -6,10 +6,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Two things particular to this repo
 
-**The UI kit is a copy, not a fork.** `components/ui/*`, `app/globals.css` and
-the sidebar shell come from careerhop-admin verbatim. Update them by copying
-from there again, not by editing here — the two dashboards are meant to look
-like one product.
+**The look is the AdHoc app's, kept simple.** The colours and type in
+`app/globals.css` and `app/layout.tsx` come from the mobile app (gig-app's
+`constants/colors.ts` and `constants/typography.ts`): deep indigo, Nunito, white
+pages with softly lifted cards, and the app's six pastels for section colours
+(`components/dashboard/section-look.ts`). Change them there first and mirror
+them here. The components in `components/ui/*` started as careerhop-admin's kit
+and are no longer kept in step with it; style through the theme tokens rather
+than editing the kit. Forms and dialogs use `components/dashboard/form.tsx`.
 
 **The lib/ types are copies of gig-app-api's `src/contract/admin.ts`.** The
 repos share no package. Changing a shape on one side means changing it on the

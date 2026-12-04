@@ -237,7 +237,7 @@ export function ActivityFeed({
                       {event.detail}
                     </span>
                   </div>
-                  <span className="shrink-0 pt-0.5 text-[11px] text-muted-foreground">
+                  <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">
                     {relative(event.at)}
                   </span>
                 </Link>
