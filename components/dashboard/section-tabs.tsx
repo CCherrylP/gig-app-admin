@@ -132,21 +132,20 @@ export const PEOPLE_TABS: SectionTab[] = [
   { label: "Candidates", url: "/dashboard/candidates" },
   { label: "Employers", url: "/dashboard/people/employers" },
   { label: "Reviews & blocks", url: "/dashboard/reputation" },
-];
-
-// MONEY IS THE MONEY THAT MOVES: paying workers, chasing invoices, paying
-// referrers. The summaries that only describe money live under Reports.
-export const MONEY_TABS: SectionTab[] = [
-  // Opens on one line per person, the view you pay from.
-  { label: "Payroll", url: "/dashboard/payroll/sheet" },
-  // Its own tab, where it used to be reachable only from the small By person /
-  // By shift switch on the payroll pages.
-  { label: "Payroll by shift", url: "/dashboard/payroll" },
-  { label: "Invoices", url: "/dashboard/invoices" },
+  // Who referred whom: BDs and their companies, TAs and their candidates.
   { label: "Referrals", url: "/dashboard/referrals" },
 ];
 
-// How the business is doing. Read-only: nothing on these pages changes money.
+// PAYMENT IS THE MONEY THAT MOVES: paying workers and chasing invoices. The
+// summaries that only describe money live under Reports.
+export const MONEY_TABS: SectionTab[] = [
+  // One line per person, the view you pay from: amounts, bank file, mark paid.
+  { label: "Payroll", url: "/dashboard/payroll/sheet" },
+  { label: "Payroll by shift", url: "/dashboard/payroll" },
+  { label: "Invoices", url: "/dashboard/invoices" },
+];
+
+// How the business is doing.
 export const REPORTS_TABS: SectionTab[] = [
   { label: "Overview", url: "/dashboard/reports" },
   { label: "Money", url: "/dashboard/money" },
@@ -160,5 +159,5 @@ export const urlsOf = (tabs: SectionTab[]) => tabs.flatMap((tab) => [tab.url, ..
 
 export const InboxTabs = () => <SectionTabs title="Inbox" tabs={INBOX_TABS} />;
 export const PeopleTabs = () => <SectionTabs title="People" tabs={PEOPLE_TABS} />;
-export const MoneyTabs = () => <SectionTabs title="Money" tabs={MONEY_TABS} />;
+export const MoneyTabs = () => <SectionTabs title="Payment" tabs={MONEY_TABS} />;
 export const ReportsTabs = () => <SectionTabs title="Reports" tabs={REPORTS_TABS} />;

@@ -130,7 +130,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       icon: <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} />,
     },
     {
-      title: "Money",
+      title: "Payment",
       url: MONEY_TABS[0].url,
       match: urlsOf(MONEY_TABS),
       icon: <HugeiconsIcon icon={Wallet01Icon} strokeWidth={2} />,
