@@ -46,6 +46,7 @@ import {
   initials,
 } from "@/components/dashboard/data-views";
 import { filterSelectClass } from "@/components/dashboard/form";
+import { ReferrerPicker } from "@/components/dashboard/referrer-picker";
 import {
   KIND_LABEL,
   TEAM_LABEL,
@@ -56,6 +57,8 @@ import {
   listReferralStaff,
   listReferrals,
   markCommissionsPaid,
+  canReferCompany,
+  referrerLabel,
   rewardLabel,
   setReferralStaff,
   type AdminReferral,
@@ -281,12 +284,6 @@ function StaffSection() {
   );
 }
 
-/** BD or TA for our staff, the agency name for agency employers, else Candidate. */
-function referrerLabel(person: ReferralStaff) {
-  if (person.team) return TEAM_LABEL[person.team];
-  return person.agency ? `${person.agency} (agency)` : "Candidate";
-}
-
 function CodeCell({ code }: { code: string }) {
   const copy = async () => {
     try {
@@ -311,8 +308,11 @@ function CodeCell({ code }: { code: string }) {
 
 function ReferralsSection() {
   const queryClient = useQueryClient();
+  const [referrer, setReferrer] = useState<ReferralStaff | null>(null);
+  // For an agency person who hasn't referred anyone yet, so isn't in the list.
+  const [byCode, setByCode] = useState(false);
   const [code, setCode] = useState("");
-  const [target, setTarget] = useState<"company" | "candidate">("company");
+  const [target, setTarget] = useState<"company" | "candidate">("candidate");
   const [who, setWho] = useState("");
   const [deleting, setDeleting] = useState<AdminReferral | null>(null);
 
@@ -320,11 +320,17 @@ function ReferralsSection() {
     queryKey: ["referrals", "list"],
     queryFn: listReferrals,
   });
+  const { data: people } = useQuery({
+    queryKey: ["referrals", "staff"],
+    queryFn: listReferralStaff,
+  });
+  const choices = (people ?? []).filter((person) => target === "candidate" || canReferCompany(person));
 
   const create = useMutation({
     mutationFn: createReferral,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["referrals"] });
+      setReferrer(null);
       setCode("");
       setWho("");
       toast.success("Referrer set");
@@ -342,7 +348,7 @@ function ReferralsSection() {
     onError: (error) => toast.error(errorText(error, "Could not delete that referral")),
   });
 
-  const codeValue = code.trim();
+  const codeValue = byCode ? code.trim() : (referrer?.code ?? "");
   const whoValue = who.trim();
   const referrals = data ?? [];
 
@@ -370,19 +376,33 @@ function ReferralsSection() {
               );
             }}
           >
-            <Input
-              placeholder="Referrer code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="h-9 w-40 font-mono"
-            />
+            {byCode ? (
+              <Input
+                placeholder="Referrer code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                className="h-9 w-72 font-mono"
+              />
+            ) : (
+              <ReferrerPicker
+                people={choices}
+                value={referrer}
+                onChange={setReferrer}
+                className="w-72"
+              />
+            )}
             <select
               value={target}
-              onChange={(e) => setTarget(e.target.value as "company" | "candidate")}
+              onChange={(e) => {
+                const next = e.target.value as "company" | "candidate";
+                setTarget(next);
+                // A TA or candidate can't refer a company, so drop them.
+                if (next === "company" && referrer && !canReferCompany(referrer)) setReferrer(null);
+              }}
               className={filterSelectClass}
             >
-              <option value="company">Company UEN</option>
               <option value="candidate">Candidate email</option>
+              <option value="company">Company UEN</option>
             </select>
             <Input
               type={target === "candidate" ? "email" : "text"}
@@ -395,6 +415,13 @@ function ReferralsSection() {
               {create.isPending ? "Saving…" : "Set referrer"}
             </Button>
           </form>
+          <button
+            type="button"
+            className="mt-2 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={() => setByCode((on) => !on)}
+          >
+            {byCode ? "Pick from the list instead" : "Not in the list? Use their code"}
+          </button>
         </CardContent>
       </Card>
 
