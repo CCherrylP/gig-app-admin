@@ -12,6 +12,7 @@ import {
   CheckmarkCircle02Icon,
   Clock01Icon,
   Coins01Icon,
+  Delete02Icon,
   PencilEdit02Icon,
   UserMultiple02Icon,
 } from "@hugeicons/core-free-icons";
@@ -45,6 +46,7 @@ import {
   checkInProofLabel,
   listShifts,
   payableMinutes,
+  removeShift,
   seatWageCents,
   shiftHours,
   shiftState,
@@ -162,6 +164,8 @@ export default function ShiftsPage() {
   /** The day the table is narrowed to, or the whole month. */
   const [day, setDay] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminShift | null>(null);
+  /** The shift waiting on "Remove shift" to be confirmed. */
+  const [removing, setRemoving] = useState<AdminShift | null>(null);
 
   const range = useMemo(() => monthRange(month), [month]);
 
@@ -227,6 +231,32 @@ export default function ShiftsPage() {
       // here, and the API's sentence names the person or the amount — which is
       // more use than anything this screen could say about it.
       toast.error(error.message || "Could not save the change.");
+      queryClient.invalidateQueries({ queryKey: ["shifts"] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (shift: AdminShift) => removeShift(shift.id),
+    onSuccess: (result, shift) => {
+      queryClient.invalidateQueries({ queryKey: ["shifts"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      setRemoving(null);
+      setEditing(null);
+
+      const refund =
+        result.refundedCoins > 0
+          ? `${money(result.refundedCents)} (${result.refundedCoins.toLocaleString("en-SG")} coins) went back to ${shift.companyName}.`
+          : `No coins were held for it, so nothing went back to ${shift.companyName}.`;
+      const told =
+        result.told > 0
+          ? ` ${result.told} ${result.told === 1 ? "person was" : "people were"} told.`
+          : "";
+
+      toast.success(`Shift removed. ${refund}${told}`);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Could not remove the shift.");
       queryClient.invalidateQueries({ queryKey: ["shifts"] });
     },
   });
@@ -390,9 +420,98 @@ export default function ShiftsPage() {
           if (!open) setEditing(null);
         }}
         onSave={(edit) => editing && save.mutate({ id: editing.id, edit })}
+        onRemove={() => editing && setRemoving(editing)}
         isPending={save.isPending}
       />
+
+      <RemoveShiftDialog
+        shift={removing}
+        onOpenChange={(open) => {
+          if (!open && !remove.isPending) setRemoving(null);
+        }}
+        onConfirm={() => removing && remove.mutate(removing)}
+        isPending={remove.isPending}
+      />
     </div>
+  );
+}
+
+// --- removing -----------------------------------------------------------------
+
+function RemoveShiftDialog({
+  shift,
+  onOpenChange,
+  onConfirm,
+  isPending,
+}: {
+  shift: AdminShift | null;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  isPending: boolean;
+}) {
+  const people = shift?.bookings ?? [];
+
+  return (
+    <Dialog open={!!shift} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Remove this shift?</DialogTitle>
+          <DialogDescription>
+            {shift && (
+              <>
+                {shift.roleName} on{" "}
+                <span className="font-medium text-foreground">
+                  {dayLabel(shift.onDate)}, {shift.startTime}–{shift.endTime}
+                </span>{" "}
+                at {shift.gigTitle}. This cannot be undone.
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        {shift && (
+          <DialogBody>
+            <Notice tone="calm">
+              The wages and platform fee held for this shift go back to{" "}
+              {shift.companyName}. They get a notice with the amount.
+            </Notice>
+
+            {people.length > 0 && (
+              <Notice tone="warn">
+                {people.length === 1
+                  ? "1 person is on this shift"
+                  : `${people.length} people are on this shift`}
+                :{" "}
+                {people
+                  .map((booking) => booking.candidateName ?? "an unnamed candidate")
+                  .join(", ")}
+                . They lose the booking and are told it is not a penalty.
+              </Notice>
+            )}
+          </DialogBody>
+        )}
+
+        <DialogFooter>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={isPending}
+          >
+            Back
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={onConfirm}
+            disabled={isPending}
+          >
+            <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+            {isPending ? "Removing…" : "Remove shift"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -646,11 +765,13 @@ function EditShiftDialog({
   shift,
   onOpenChange,
   onSave,
+  onRemove,
   isPending,
 }: {
   shift: AdminShift | null;
   onOpenChange: (open: boolean) => void;
   onSave: (edit: ShiftEdit) => void;
+  onRemove: () => void;
   isPending: boolean;
 }) {
   const [form, setForm] = useState({
@@ -947,6 +1068,19 @@ function EditShiftDialog({
         )}
 
         <DialogFooter>
+          {/* Settled or clocked-in shifts are refused by the API, so no button. */}
+          {shift && !shift.settled && !shift.bookings.some((b) => b.checkInAt) && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="sm:mr-auto"
+              onClick={onRemove}
+              disabled={isPending}
+            >
+              <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+              Remove shift
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
