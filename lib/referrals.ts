@@ -18,12 +18,15 @@ export type ReferralKind =
   | "employer_client";
 export type StaffTeam = "bd" | "ta";
 
-/** GET /admin/referrals/staff */
+/** GET /admin/referrals/staff. BD/TA staff plus anyone else who has referred someone. */
 export interface ReferralStaff {
   userId: string;
   name: string | null;
   email: string | null;
-  team: StaffTeam;
+  /** Null for an agency or candidate referrer. */
+  team: StaffTeam | null;
+  /** The agency's name when the referrer works at one. */
+  agency?: string | null;
   code: string;
   referrals: number;
   activeReferrals: number;
@@ -131,6 +134,15 @@ export const TEAM_LABEL: Record<StaffTeam, string> = {
   bd: "BD",
   ta: "TA",
 };
+
+/** BD or TA for our staff, the agency name for agency employers, else Candidate. */
+export function referrerLabel(person: ReferralStaff) {
+  if (person.team) return TEAM_LABEL[person.team];
+  return person.agency ? `${person.agency} (agency)` : "Candidate";
+}
+
+/** Only an agency or BD staff can refer a company. */
+export const canReferCompany = (person: ReferralStaff) => person.team === "bd" || !!person.agency;
 
 export function listReferralStaff() {
   return fetchWithAuth<ReferralStaff[]>("/admin/referrals/staff");
