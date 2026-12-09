@@ -18,12 +18,15 @@ export type ReferralKind =
   | "employer_client";
 export type StaffTeam = "bd" | "ta";
 
-/** GET /admin/referrals/staff */
+/** GET /admin/referrals/staff. BD/TA staff plus anyone else who has referred someone. */
 export interface ReferralStaff {
   userId: string;
   name: string | null;
   email: string | null;
-  team: StaffTeam;
+  /** Null for an agency or candidate referrer. */
+  team: StaffTeam | null;
+  /** The agency's name when the referrer works at one. */
+  agency?: string | null;
   code: string;
   referrals: number;
   activeReferrals: number;

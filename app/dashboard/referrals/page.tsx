@@ -69,7 +69,7 @@ import { date, money } from "@/lib/format";
 type Section = "staff" | "referrals" | "commissions";
 
 const SECTIONS: { value: Section; label: string }[] = [
-  { value: "staff", label: "Staff" },
+  { value: "staff", label: "Referrers" },
   { value: "referrals", label: "Referrals" },
   { value: "commissions", label: "Commissions" },
 ];
@@ -153,8 +153,9 @@ function StaffSection() {
         <CardHeader>
           <CardTitle className="text-base">Add or change staff</CardTitle>
           <CardDescription>
-            BD and TA staff need a candidate account. Enter the email for that
-            account. Saving an existing staff member changes their team.
+            Only for our own BD and TA staff. Enter their candidate account
+            email. Agencies refer with their own code and show below by
+            themselves.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -193,7 +194,7 @@ function StaffSection() {
           {isLoading ? (
             <LoadingRows />
           ) : staff.length === 0 ? (
-            <EmptyState icon={UserMultipleIcon} message="No referral staff yet." />
+            <EmptyState icon={UserMultipleIcon} message="No referrers yet." />
           ) : (
             <TableShell
               // Team and Code moved under the name. Both are facts about the
@@ -221,7 +222,7 @@ function StaffSection() {
                             {person.email ?? "No email"}
                           </span>
                           <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                            <span className="shrink-0">{TEAM_LABEL[person.team]} ·</span>
+                            <span className="shrink-0">{referrerLabel(person)} ·</span>
                             <CodeCell code={person.code} />
                           </span>
                         </div>
@@ -237,15 +238,17 @@ function StaffSection() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          disabled={!person.email}
-                          onClick={() => setRemoving(person)}
-                        >
-                          <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
-                          Remove
-                        </Button>
+                        {person.team && (
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={!person.email}
+                            onClick={() => setRemoving(person)}
+                          >
+                            <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+                            Remove
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -276,6 +279,12 @@ function StaffSection() {
       />
     </>
   );
+}
+
+/** BD or TA for our staff, the agency name for agency employers, else Candidate. */
+function referrerLabel(person: ReferralStaff) {
+  if (person.team) return TEAM_LABEL[person.team];
+  return person.agency ? `${person.agency} (agency)` : "Candidate";
 }
 
 function CodeCell({ code }: { code: string }) {
@@ -344,8 +353,8 @@ function ReferralsSection() {
           <CardTitle className="text-base">Set referrer manually</CardTitle>
           <CardDescription>
             For someone who signed up without a code. This replaces any
-            referrer they already have. Any candidate&apos;s code works for a
-            company or a candidate.
+            referrer they already have. Only an agency or BD staff code can
+            refer a company.
           </CardDescription>
         </CardHeader>
         <CardContent>
