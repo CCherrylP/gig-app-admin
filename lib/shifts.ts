@@ -131,6 +131,21 @@ export function updateShift(id: string, edit: ShiftEdit) {
   });
 }
 
+/** What a removal gave back. Matches RemoveAdminShiftResponse in the API. */
+export interface RemovedShift {
+  shiftId: string;
+  gigId: string;
+  refundedCoins: number;
+  refundedCents: number;
+  told: number;
+  roleRemoved: boolean;
+}
+
+/** Remove a shift. The API refunds its hold to the employer and tells everyone on it. */
+export function removeShift(id: string) {
+  return fetchWithAuth<RemovedShift>(`/admin/shifts/${id}`, { method: "DELETE" });
+}
+
 // --- reading a shift ----------------------------------------------------------
 
 /** The four break lengths the employer's form offers, and the only ones the
