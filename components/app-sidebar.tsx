@@ -22,6 +22,7 @@ import {
   InboxIcon,
   Analytics01Icon,
   Calendar03Icon,
+  BuildingIcon,
   Settings02Icon,
   Wallet01Icon,
 } from "@hugeicons/core-free-icons";
@@ -128,6 +129,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Shifts",
       url: "/dashboard/shifts",
       icon: <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} />,
+    },
+    {
+      title: "Companies",
+      url: "/dashboard/companies",
+      icon: <HugeiconsIcon icon={BuildingIcon} strokeWidth={2} />,
     },
     {
       title: "Payment",

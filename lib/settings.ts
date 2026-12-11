@@ -42,6 +42,8 @@ export interface PlatformSettings {
   placementFeeCents: number;
   /** The same fee for agencies, in cents per hour. 50 — fifty cents. */
   agencyFeeCents: number;
+  /** What an urgent listing adds per hour, in cents. 100 — one dollar. */
+  urgentFeeCents: number;
   /** Days an invoiced top-up has to be settled in. */
   invoiceTermsDays: number;
 
@@ -93,6 +95,7 @@ export type PlatformSettingsPatch = Partial<
     | "coinPriceCents"
     | "placementFeeCents"
     | "agencyFeeCents"
+    | "urgentFeeCents"
     | "invoiceTermsDays"
     | "maxDailyMinutes"
     | "maxWeeklyMinutes"
@@ -136,6 +139,7 @@ export const BOUNDS = {
   coinPriceCents: { min: 1, max: 200 },
   placementFeeCents: { min: 0, max: 5000 },
   agencyFeeCents: { min: 0, max: 5000 },
+  urgentFeeCents: { min: 0, max: 5000 },
   invoiceTermsDays: { min: 1, max: 90 },
   // Minutes. Zero is allowed as "no cap" and is why the floor is not 60 —
   // between 1 and 59 is refused by the API, because a cap shorter than any real

@@ -1,0 +1,226 @@
+"use client";
+
+import { useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { BuildingIcon, Edit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { DialogBody, FormField, FormNote } from "@/components/dashboard/form";
+import { EmptyState, PageHeader, TableShell, TableSkeleton } from "@/components/dashboard/data-views";
+import {
+  FEE_BOUNDS,
+  listCompanies,
+  updateCompanyFees,
+  type AdminCompaniesResponse,
+  type AdminCompany,
+} from "@/lib/companies";
+import { coins, money } from "@/lib/format";
+
+type Defaults = AdminCompaniesResponse["defaults"];
+
+/** The platform fee a company falls back to when it has none of its own. */
+const defaultFee = (company: AdminCompany, defaults: Defaults) =>
+  company.isAgency ? defaults.agencyFeeCents : defaults.placementFeeCents;
+
+/** Every company, and the fee per hour and urgent fee each one pays. */
+export default function CompaniesPage() {
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<AdminCompany | null>(null);
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["companies", search.trim()],
+    queryFn: () => listCompanies(search),
+    placeholderData: keepPreviousData,
+  });
+  const companies = data?.companies ?? [];
+  const defaults = data?.defaults;
+
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <PageHeader
+        title="Companies"
+        description="Set a company's own fee per hour and urgent fee. Leave a fee blank to use the platform fee. Changes only apply to new listings."
+      />
+
+      <div className="relative max-w-sm">
+        <HugeiconsIcon
+          icon={Search01Icon}
+          strokeWidth={2}
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name or UEN"
+          className="pl-9"
+        />
+      </div>
+
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <TableSkeleton />
+          ) : isError || !defaults ? (
+            <EmptyState icon={BuildingIcon} message="Could not load the companies. Try again." />
+          ) : companies.length === 0 ? (
+            <EmptyState icon={BuildingIcon} message="No companies found." />
+          ) : (
+            <TableShell
+              headers={["Company", "Status", "Coins", "Fee per hour", "Urgent fee per hour", ""]}
+              widths={["w-[30%]", "w-[12%]", "w-[12%]", "w-[17%]", "w-[17%]", "w-[12%]"]}
+            >
+              {companies.map((company) => (
+                <tr key={company.id} className="align-middle">
+                  <td className="px-4 py-3">
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium">
+                        {company.name}
+                        {company.isAgency && (
+                          <span className="ml-1.5 text-xs text-muted-foreground">(Agency)</span>
+                        )}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {company.uen} · {company.employers} login{company.employers === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs capitalize">{company.verificationStatus}</td>
+                  <td className="px-4 py-3 text-xs tabular-nums">{coins(company.coinBalance)}</td>
+                  <td className="px-4 py-3">
+                    <FeeCell own={company.feePerHourCents} fallback={defaultFee(company, defaults)} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <FeeCell own={company.urgentFeePerHourCents} fallback={defaults.urgentFeeCents} />
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Button variant="outline" size="xs" onClick={() => setEditing(company)}>
+                      <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
+                      Edit fees
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </TableShell>
+          )}
+        </CardContent>
+      </Card>
+
+      {editing && defaults && (
+        <EditFeesDialog company={editing} defaults={defaults} onClose={() => setEditing(null)} />
+      )}
+    </div>
+  );
+}
+
+function FeeCell({ own, fallback }: { own: number | null; fallback: number }) {
+  if (own === null) {
+    return <span className="text-xs text-muted-foreground tabular-nums">{money(fallback)} (default)</span>;
+  }
+  return <span className="text-xs font-medium tabular-nums">{money(own)}</span>;
+}
+
+/** Blank means "use the default". Otherwise a whole number of cents in range. */
+function parseFee(text: string): { cents: number | null; problem: string | null } {
+  const trimmed = text.trim();
+  if (!trimmed) return { cents: null, problem: null };
+  const cents = Number(trimmed);
+  if (!Number.isInteger(cents) || cents < FEE_BOUNDS.min || cents > FEE_BOUNDS.max) {
+    return { cents: null, problem: `Enter whole cents from ${FEE_BOUNDS.min} to ${FEE_BOUNDS.max}.` };
+  }
+  return { cents, problem: null };
+}
+
+function EditFeesDialog({
+  company,
+  defaults,
+  onClose,
+}: {
+  company: AdminCompany;
+  defaults: Defaults;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [fee, setFee] = useState(company.feePerHourCents?.toString() ?? "");
+  const [urgent, setUrgent] = useState(company.urgentFeePerHourCents?.toString() ?? "");
+
+  const feeParsed = parseFee(fee);
+  const urgentParsed = parseFee(urgent);
+  const hasProblem = !!feeParsed.problem || !!urgentParsed.problem;
+
+  const save = useMutation({
+    mutationFn: () =>
+      updateCompanyFees(company.id, {
+        feePerHourCents: feeParsed.cents,
+        urgentFeePerHourCents: urgentParsed.cents,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      toast.success(`Fees saved for ${company.name}.`);
+      onClose();
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not save the fees. Try again."),
+  });
+
+  const fallback = defaultFee(company, defaults);
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Fees for {company.name}</DialogTitle>
+          <DialogDescription>In cents per hour of shift. Leave blank to use the default.</DialogDescription>
+        </DialogHeader>
+
+        <DialogBody>
+          <FormField
+            label="Fee per hour"
+            error={feeParsed.problem}
+            hint={`Default: ${fallback} cents (${money(fallback)})${company.isAgency ? ", the agency fee" : ""}.`}
+          >
+            <Input
+              inputMode="numeric"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+              placeholder={String(fallback)}
+              autoFocus
+            />
+          </FormField>
+          <FormField
+            label="Urgent fee per hour"
+            error={urgentParsed.problem}
+            hint={`Added on top for urgent listings. Default: ${defaults.urgentFeeCents} cents (${money(defaults.urgentFeeCents)}).`}
+          >
+            <Input
+              inputMode="numeric"
+              value={urgent}
+              onChange={(e) => setUrgent(e.target.value)}
+              placeholder={String(defaults.urgentFeeCents)}
+            />
+          </FormField>
+          <FormNote>Only new listings use these fees. Listings already posted keep their old rate.</FormNote>
+        </DialogBody>
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={() => save.mutate()} disabled={hasProblem || save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

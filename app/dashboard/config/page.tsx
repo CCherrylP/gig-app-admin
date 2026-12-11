@@ -128,6 +128,20 @@ const FIELDS: {
     invalid: (value) => boundsError("agencyFeeCents", value),
   },
   {
+    key: "urgentFeeCents",
+    group: "money",
+    label: "Urgent fee",
+    help: "Added per hour on top of the platform fee when a listing is marked urgent. A company can have its own fees under Companies.",
+    unit: "cents / hour",
+    toStored: (typed) => typed,
+    toTyped: (stored) => stored,
+    format: (value) =>
+      value === 0
+        ? "Urgent listings cost nothing extra"
+        : `${money(value)} extra per hour of shift`,
+    invalid: (value) => boundsError("urgentFeeCents", value),
+  },
+  {
     key: "invoiceTermsDays",
     group: "money",
     label: "Invoice terms",
