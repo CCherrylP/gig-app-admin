@@ -63,12 +63,12 @@ import { cn } from "@/lib/utils";
  *  mean a field whose "value" is an object pretending to be a number. */
 type NumericKey = Exclude<
   keyof PlatformSettingsPatch,
-  "roleTypeCaps" | "referralLinkBase"
+  "roleTypeCaps" | "referralLinkBase" | "freeTopUpOn"
 >;
 
 const FIELDS: {
   key: NumericKey;
-  group: "money" | "hours" | "referral";
+  group: "money" | "topup" | "hours" | "referral";
   label: string;
   help: string;
   /** What sits beside the box. The unit somebody TYPES, which for the caps is
@@ -153,6 +153,28 @@ const FIELDS: {
     invalid: (value) => boundsError("invoiceTermsDays", value),
   },
   {
+    key: "freeTopUpBelowCoins",
+    group: "topup",
+    label: "Top up when below",
+    help: "When someone presses Post job and the company balance is under this, free coins are added first. They are also added when the balance is too low for the job.",
+    unit: "coins",
+    toStored: (typed) => typed,
+    toTyped: (stored) => stored,
+    format: (value) => `Under ${value.toLocaleString("en-SG")} coins`,
+    invalid: (value) => boundsError("freeTopUpBelowCoins", value),
+  },
+  {
+    key: "freeTopUpCoins",
+    group: "topup",
+    label: "Free top-up amount",
+    help: "How many coins each free top-up adds. If one is not enough for the job, it repeats until the balance is enough.",
+    unit: "coins",
+    toStored: (typed) => typed,
+    toTyped: (stored) => stored,
+    format: (value) => `${value.toLocaleString("en-SG")} coins each time`,
+    invalid: (value) => boundsError("freeTopUpCoins", value),
+  },
+  {
     key: "maxDailyMinutes",
     group: "hours",
     label: "Maximum hours per day",
@@ -231,6 +253,9 @@ export default function ConfigPage() {
   // Referral link base as typed. Null means untouched.
   const [link, setLink] = useState<string | null>(null);
 
+  // Free top-up switch as picked. Null means untouched.
+  const [freeOn, setFreeOn] = useState<boolean | null>(null);
+
   const mutation = useMutation({
     mutationFn: (patch: PlatformSettingsPatch) => updateSettings(patch),
     onSuccess: (settings) => {
@@ -238,6 +263,7 @@ export default function ConfigPage() {
       setDraft({});
       setCaps(null);
       setLink(null);
+      setFreeOn(null);
       toast.success("Platform settings updated.");
     },
     onError: (error: Error) => {
@@ -262,6 +288,7 @@ export default function ConfigPage() {
   }
 
   const patch = buildPatch(draft, caps, link, data);
+  if (freeOn !== null && freeOn !== data.freeTopUpOn) patch.freeTopUpOn = freeOn;
   const linkInvalid = link === null ? null : linkError(link);
   const errors = FIELDS.map((field) => storedFrom(draft, field))
     .map((value, i) => (value === null ? null : FIELDS[i].invalid(value)))
@@ -282,7 +309,7 @@ export default function ConfigPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         title="Settings"
-        description="Prices, hours limits and referral rates for the whole platform."
+        description="Prices, free top-up, hours limits and referral rates for the whole platform."
       />
 
       {/* --- money ------------------------------------------------------- */}
@@ -296,6 +323,32 @@ export default function ConfigPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {FIELDS.filter((field) => field.group === "money").map((field) => (
+          <SettingCard
+            key={field.key}
+            field={field}
+            data={data}
+            draft={draft}
+            onChange={(value) =>
+              setDraft((d) => ({ ...d, [field.key]: value }))
+            }
+          />
+        ))}
+      </div>
+
+      {/* --- free top-up ------------------------------------------------- */}
+
+      <SectionHeading
+        title="Free top-up"
+        description="Adds free coins to a company when someone presses Post job."
+      />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <FreeTopUpCard
+          current={data.freeTopUpOn}
+          picked={freeOn}
+          onChange={setFreeOn}
+        />
+        {FIELDS.filter((field) => field.group === "topup").map((field) => (
           <SettingCard
             key={field.key}
             field={field}
@@ -384,6 +437,7 @@ export default function ConfigPage() {
               setDraft({});
               setCaps(null);
               setLink(null);
+              setFreeOn(null);
             }}
           >
             Discard
@@ -506,6 +560,51 @@ function SettingCard({
         >
           {error ?? allowedText(field)}
         </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The on/off switch for the free top-up. */
+function FreeTopUpCard({
+  current,
+  picked,
+  onChange,
+}: {
+  current: boolean;
+  picked: boolean | null;
+  onChange: (value: boolean) => void;
+}) {
+  const value = picked ?? current;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardDescription>Free top-up</CardDescription>
+          <HugeiconsIcon
+            icon={Coins01Icon}
+            strokeWidth={1.5}
+            className="size-5 text-primary"
+          />
+        </div>
+        <CardTitle className="text-lg font-semibold">
+          {current ? "On" : "Off"}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          When on, companies never need to buy coins to post a job. Free coins
+          show as &quot;Free top-up&quot; in their coin history and last a year.
+        </p>
+        <select
+          value={value ? "on" : "off"}
+          onChange={(e) => onChange(e.target.value === "on")}
+          className={cn(selectClass, "sm:w-32")}
+        >
+          <option value="on">On</option>
+          <option value="off">Off</option>
+        </select>
       </CardContent>
     </Card>
   );
@@ -779,7 +878,9 @@ function storedFrom(
 function allowedText(field: (typeof FIELDS)[number]) {
   const bound = BOUNDS[field.key];
 
-  if (field.group !== "hours") return `Allowed: ${bound.min}–${bound.max}`;
+  if (field.group !== "hours") {
+    return `Allowed: ${bound.min.toLocaleString("en-SG")}–${bound.max.toLocaleString("en-SG")}`;
+  }
 
   return `At least 1 hour, or 0 for no limit. Up to ${toHours(bound.max)}.`;
 }

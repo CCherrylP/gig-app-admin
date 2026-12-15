@@ -47,6 +47,11 @@ export interface PlatformSettings {
   /** Days an invoiced top-up has to be settled in. */
   invoiceTermsDays: number;
 
+  /** Free top-up on Post job: on/off, the balance it tops up under, and how many coins it adds. */
+  freeTopUpOn: boolean;
+  freeTopUpBelowCoins: number;
+  freeTopUpCoins: number;
+
   /** HOW MUCH ONE PERSON MAY WORK, in MINUTES — one calendar day, and one week
    *  Monday to Sunday. 720 and 2640 out of the box: 12 hours and 44.
    *
@@ -97,6 +102,9 @@ export type PlatformSettingsPatch = Partial<
     | "agencyFeeCents"
     | "urgentFeeCents"
     | "invoiceTermsDays"
+    | "freeTopUpOn"
+    | "freeTopUpBelowCoins"
+    | "freeTopUpCoins"
     | "maxDailyMinutes"
     | "maxWeeklyMinutes"
     // THE WHOLE MAP when it is sent, never a patch of it: what goes up is what
@@ -141,6 +149,8 @@ export const BOUNDS = {
   agencyFeeCents: { min: 0, max: 5000 },
   urgentFeeCents: { min: 0, max: 5000 },
   invoiceTermsDays: { min: 1, max: 90 },
+  freeTopUpBelowCoins: { min: 0, max: 10_000_000 },
+  freeTopUpCoins: { min: 1000, max: 10_000_000 },
   // Minutes. Zero is allowed as "no cap" and is why the floor is not 60 —
   // between 1 and 59 is refused by the API, because a cap shorter than any real
   // shift would refuse every booking on the platform and read as an outage.
