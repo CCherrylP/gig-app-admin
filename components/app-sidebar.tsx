@@ -140,10 +140,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       url: MONEY_TABS[0].url,
       match: urlsOf(MONEY_TABS),
       icon: <HugeiconsIcon icon={Wallet01Icon} strokeWidth={2} />,
+      badge: counts?.invoices,
       children: MONEY_TABS.map((tab) => ({
         title: tab.label,
         url: tab.url,
         match: tab.match,
+        badge: tab.countKey ? counts?.[tab.countKey] : undefined,
+        fresh: tab.countKey ? freshIn(seen, counts, tab.countKey) : 0,
       })),
     },
     {
