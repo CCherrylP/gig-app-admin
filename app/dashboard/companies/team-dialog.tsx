@@ -52,6 +52,21 @@ export function TeamDialog({ company, onClose }: { company: AdminCompany; onClos
     onError: (error: Error) => toast.error(error.message || "Could not change their role. Try again."),
   });
 
+  // Re-adding someone who never logged in sends the welcome email again. Nothing else changes.
+  const resend = useMutation({
+    mutationFn: (member: CompanyMember) =>
+      addCompanyMember(company.id, {
+        name: member.name ?? member.email ?? "there",
+        email: member.email ?? "",
+        companyRole: member.companyRole,
+      }),
+    onSuccess: ({ emailError }, member) => {
+      if (emailError) toast.error(`The email didn't send: ${emailError}`);
+      else toast.success(`We sent the login email to ${member.email} again.`);
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not resend the email. Try again."),
+  });
+
   const members = data?.members ?? [];
 
   return (
@@ -110,6 +125,16 @@ export function TeamDialog({ company, onClose }: { company: AdminCompany; onClos
                       Team leader · {member.leads.join(", ")}
                     </span>
                   ) : null}
+                  {member.status === "approved" && !member.hasLoggedIn && member.email && (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={resend.isPending}
+                      onClick={() => resend.mutate(member)}
+                    >
+                      {resend.isPending && resend.variables?.userId === member.userId ? "Sending…" : "Resend email"}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="xs"
