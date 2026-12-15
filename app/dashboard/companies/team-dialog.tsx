@@ -22,6 +22,8 @@ import {
   type AdminCompany,
   type CompanyMember,
   type CompanyRole,
+  type CompanyTeamGroup,
+  type LeaderOf,
 } from "@/lib/companies";
 import { setCompanyRole } from "@/lib/employers";
 
@@ -103,6 +105,11 @@ export function TeamDialog({ company, onClose }: { company: AdminCompany; onClos
                   >
                     {member.companyRole === "admin" ? "Admin" : "Member"}
                   </span>
+                  {member.leads?.length ? (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                      Team leader · {member.leads.join(", ")}
+                    </span>
+                  ) : null}
                   <Button
                     variant="outline"
                     size="xs"
@@ -118,7 +125,7 @@ export function TeamDialog({ company, onClose }: { company: AdminCompany; onClos
             </ul>
           )}
 
-          <AddPersonForm companyId={company.id} onAdded={refresh} />
+          <AddPersonForm companyId={company.id} teams={data?.teams ?? []} onAdded={refresh} />
         </DialogBody>
 
         <DialogFooter>
@@ -131,12 +138,32 @@ export function TeamDialog({ company, onClose }: { company: AdminCompany; onClos
   );
 }
 
-function AddPersonForm({ companyId, onAdded }: { companyId: string; onAdded: () => void }) {
+/** Admin and member are company roles. A team leader is a member who leads one team. */
+type PickedRole = CompanyRole | "leader";
+
+const NEW_TEAM = "__new__";
+
+function AddPersonForm({
+  companyId,
+  teams,
+  onAdded,
+}: {
+  companyId: string;
+  teams: CompanyTeamGroup[];
+  onAdded: () => void;
+}) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
-  const [role, setRole] = useState<CompanyRole>("member");
+  const [role, setRole] = useState<PickedRole>("member");
+  const [teamId, setTeamId] = useState("");
+  const [newTeam, setNewTeam] = useState("");
+
+  // No teams yet: a leader needs a new one.
+  const team = teams.length === 0 ? NEW_TEAM : teamId;
+  const leaderOf: LeaderOf | undefined =
+    role !== "leader" ? undefined : team === NEW_TEAM ? { newTeam: newTeam.trim() } : { teamId: team };
 
   const add = useMutation({
     mutationFn: () =>
@@ -145,7 +172,8 @@ function AddPersonForm({ companyId, onAdded }: { companyId: string; onAdded: () 
         email: email.trim(),
         phone: phone.trim() || null,
         jobTitle: jobTitle.trim() || null,
-        companyRole: role,
+        companyRole: role === "admin" ? "admin" : "member",
+        leaderOf,
       }),
     onSuccess: ({ member, resent, emailError }) => {
       onAdded();
@@ -162,11 +190,14 @@ function AddPersonForm({ companyId, onAdded }: { companyId: string; onAdded: () 
       setPhone("");
       setJobTitle("");
       setRole("member");
+      setTeamId("");
+      setNewTeam("");
     },
     onError: (error: Error) => toast.error(error.message || "Could not add them. Try again."),
   });
 
-  const ready = name.trim().length > 0 && email.trim().length > 0;
+  const teamReady = role !== "leader" || (team === NEW_TEAM ? newTeam.trim().length > 0 : Boolean(team));
+  const ready = name.trim().length > 0 && email.trim().length > 0 && teamReady;
 
   return (
     <div className="flex flex-col gap-3 border-t pt-4">
@@ -187,13 +218,37 @@ function AddPersonForm({ companyId, onAdded }: { companyId: string; onAdded: () 
         <FormField label="Role">
           <select
             value={role}
-            onChange={(e) => setRole(e.target.value as CompanyRole)}
+            onChange={(e) => setRole(e.target.value as PickedRole)}
             className={selectClass}
           >
             <option value="member">Member</option>
+            <option value="leader">Team leader</option>
             <option value="admin">Admin</option>
           </select>
         </FormField>
+        {role === "leader" && (
+          <FormField label="Team" required hint="They lead this team and can see its projects.">
+            {teams.length > 0 && (
+              <select value={teamId} onChange={(e) => setTeamId(e.target.value)} className={selectClass}>
+                <option value="">Choose a team…</option>
+                {teams.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+                <option value={NEW_TEAM}>New team…</option>
+              </select>
+            )}
+            {team === NEW_TEAM && (
+              <Input
+                className={teams.length > 0 ? "mt-2" : undefined}
+                value={newTeam}
+                onChange={(e) => setNewTeam(e.target.value)}
+                placeholder="New team name"
+              />
+            )}
+          </FormField>
+        )}
       </div>
       <div>
         <Button size="sm" onClick={() => add.mutate()} disabled={!ready || add.isPending}>

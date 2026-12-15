@@ -79,16 +79,31 @@ export interface CompanyMember {
   companyRole: CompanyRole;
   status: "pending" | "approved" | "rejected";
   hasLoggedIn: boolean;
+  /** Names of the teams they lead. Missing on an older API. */
+  leads?: string[];
+}
+
+export interface CompanyTeamGroup {
+  id: string;
+  name: string;
 }
 
 export function getCompanyTeam(id: string) {
-  return fetchWithAuth<{ company: { id: string; name: string; uen: string }; members: CompanyMember[] }>(
-    `/admin/companies/${id}/team`,
-  );
+  return fetchWithAuth<{
+    company: { id: string; name: string; uen: string };
+    members: CompanyMember[];
+    teams?: CompanyTeamGroup[];
+  }>(`/admin/companies/${id}/team`);
 }
 
+/** Makes them leader of an existing team, or of a new one by name. */
+export type LeaderOf = { teamId: string } | { newTeam: string };
+
 /** Adds an approved login. If they're already here but never logged in, the email is sent again. */
-export function addCompanyMember(id: string, input: PersonInput & { companyRole: CompanyRole }) {
+export function addCompanyMember(
+  id: string,
+  input: PersonInput & { companyRole: CompanyRole; leaderOf?: LeaderOf },
+) {
   return fetchWithAuth<{ member: CompanyMember; resent: boolean; emailError: string | null }>(
     `/admin/companies/${id}/team`,
     { method: "POST", body: JSON.stringify(input) },
