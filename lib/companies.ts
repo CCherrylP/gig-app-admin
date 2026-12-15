@@ -31,6 +31,70 @@ export function listCompanies(q: string) {
   return fetchWithAuth<AdminCompaniesResponse>(`/admin/companies${query}`);
 }
 
+/** What the register says about one UEN. Address and industry can be null. */
+export interface CompanyLookup {
+  uen: string;
+  name: string;
+  address: string | null;
+  industry: string | null;
+}
+
+export function lookupUen(uen: string) {
+  return fetchWithAuth<CompanyLookup>(`/companies/${encodeURIComponent(uen.trim().toUpperCase())}`);
+}
+
+export interface PersonInput {
+  name: string;
+  email: string;
+  phone?: string | null;
+  jobTitle?: string | null;
+}
+
+export interface NewCompanyInput {
+  uen: string;
+  name?: string;
+  industry?: string | null;
+  address?: string | null;
+  isAgency?: boolean;
+  eaLicenceNo?: string;
+  admin: PersonInput;
+}
+
+/** Makes the company, verified, with its first admin login. */
+export function createCompany(input: NewCompanyInput) {
+  return fetchWithAuth<{ company: AdminCompany; emailError: string | null }>("/admin/companies", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export type CompanyRole = "admin" | "member";
+
+export interface CompanyMember {
+  userId: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  jobTitle: string | null;
+  companyRole: CompanyRole;
+  status: "pending" | "approved" | "rejected";
+  hasLoggedIn: boolean;
+}
+
+export function getCompanyTeam(id: string) {
+  return fetchWithAuth<{ company: { id: string; name: string; uen: string }; members: CompanyMember[] }>(
+    `/admin/companies/${id}/team`,
+  );
+}
+
+/** Adds an approved login. If they're already here but never logged in, the email is sent again. */
+export function addCompanyMember(id: string, input: PersonInput & { companyRole: CompanyRole }) {
+  return fetchWithAuth<{ member: CompanyMember; resent: boolean; emailError: string | null }>(
+    `/admin/companies/${id}/team`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
 /** Only new listings use the new fees. Posted listings keep their rate. */
 export function updateCompanyFees(id: string, fees: CompanyFees) {
   return fetchWithAuth<AdminCompany>(`/admin/companies/${id}/fees`, {

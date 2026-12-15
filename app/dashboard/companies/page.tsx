@@ -4,7 +4,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BuildingIcon, Edit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, BuildingIcon, Edit02Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +27,8 @@ import {
   type AdminCompany,
 } from "@/lib/companies";
 import { coins, money } from "@/lib/format";
+import { NewCompanyDialog } from "./new-company-dialog";
+import { TeamDialog } from "./team-dialog";
 
 type Defaults = AdminCompaniesResponse["defaults"];
 
@@ -34,10 +36,12 @@ type Defaults = AdminCompaniesResponse["defaults"];
 const defaultFee = (company: AdminCompany, defaults: Defaults) =>
   company.isAgency ? defaults.agencyFeeCents : defaults.placementFeeCents;
 
-/** Every company, and the fee per hour and urgent fee each one pays. */
+/** Every company, its fees and its team. Staff can also set up a new company here. */
 export default function CompaniesPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminCompany | null>(null);
+  const [team, setTeam] = useState<AdminCompany | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["companies", search.trim()],
@@ -51,8 +55,13 @@ export default function CompaniesPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         title="Companies"
-        description="Set a company's own fee per hour and urgent fee. Leave a fee blank to use the platform fee. Changes only apply to new listings."
-      />
+        description="Set up a company, add people to it, and set its own fees. A blank fee uses the platform fee. Fee changes only apply to new listings."
+      >
+        <Button size="sm" onClick={() => setCreating(true)}>
+          <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+          New company
+        </Button>
+      </PageHeader>
 
       <div className="relative max-w-sm">
         <HugeiconsIcon
@@ -79,7 +88,7 @@ export default function CompaniesPage() {
           ) : (
             <TableShell
               headers={["Company", "Status", "Coins", "Fee per hour", "Urgent fee per hour", ""]}
-              widths={["w-[30%]", "w-[12%]", "w-[12%]", "w-[17%]", "w-[17%]", "w-[12%]"]}
+              widths={["w-[28%]", "w-[10%]", "w-[10%]", "w-[15%]", "w-[15%]", "w-[22%]"]}
             >
               {companies.map((company) => (
                 <tr key={company.id} className="align-middle">
@@ -104,11 +113,17 @@ export default function CompaniesPage() {
                   <td className="px-4 py-3">
                     <FeeCell own={company.urgentFeePerHourCents} fallback={defaults.urgentFeeCents} />
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button variant="outline" size="xs" onClick={() => setEditing(company)}>
-                      <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
-                      Edit fees
-                    </Button>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button variant="outline" size="xs" onClick={() => setTeam(company)}>
+                        <HugeiconsIcon icon={UserGroupIcon} strokeWidth={2} />
+                        Team
+                      </Button>
+                      <Button variant="outline" size="xs" onClick={() => setEditing(company)}>
+                        <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
+                        Edit fees
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -120,6 +135,8 @@ export default function CompaniesPage() {
       {editing && defaults && (
         <EditFeesDialog company={editing} defaults={defaults} onClose={() => setEditing(null)} />
       )}
+      {team && <TeamDialog company={team} onClose={() => setTeam(null)} />}
+      {creating && <NewCompanyDialog onClose={() => setCreating(false)} />}
     </div>
   );
 }
