@@ -73,6 +73,26 @@ export interface CompanyLookup {
   industry: string | null;
 }
 
+/** One industry from the register (SSIC code and its name). */
+export interface Industry {
+  code: string;
+  description: string;
+  entities: number;
+}
+
+/** Every industry on the register, most used first. */
+export function listIndustries() {
+  return fetchWithAuth<{ activities: Industry[] }>("/ssic");
+}
+
+/** "FAST FOOD OUTLETS" → "Fast food outlets". Wording that isn't all capitals is kept as it is. */
+export const industryLabel = (description: string) => {
+  const text = description.trim();
+  if (text !== text.toUpperCase()) return text;
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+};
+
 export function lookupUen(uen: string) {
   return fetchWithAuth<CompanyLookup>(`/companies/${encodeURIComponent(uen.trim().toUpperCase())}`);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,99 @@ import {
 } from "@/components/ui/dialog";
 import { DialogBody, FormField, FormNote } from "@/components/dashboard/form";
 import { ApiError } from "@/lib/api";
-import { createCompany, lookupUen, type CompanyLookup } from "@/lib/companies";
+import {
+  createCompany,
+  industryLabel,
+  listIndustries,
+  lookupUen,
+  type CompanyLookup,
+} from "@/lib/companies";
+
+const SHOWN = 50;
+
+/** Pick an industry from the register's list. A value from the UEN look up shows as picked. */
+function IndustryPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["industries"],
+    queryFn: listIndustries,
+    staleTime: Infinity,
+  });
+  const all = data?.activities ?? [];
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = all
+    .filter((a) => words.every((w) => a.description.toLowerCase().includes(w) || a.code.startsWith(w)))
+    .slice(0, SHOWN);
+
+  // The list could not load, or is empty: fall back to typing it.
+  if (isError || (data && all.length === 0)) {
+    return <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Type the industry" />;
+  }
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex h-9 w-full items-center justify-between rounded-md border bg-background px-3 text-left text-sm"
+      >
+        <span className={value ? "" : "text-muted-foreground"}>{value ? industryLabel(value) : "Pick an industry"}</span>
+        <span className="text-xs text-muted-foreground">▾</span>
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={isLoading ? "Loading industries…" : "Search, e.g. cleaning or food"}
+        autoFocus
+      />
+      <div className="flex max-h-56 flex-col overflow-y-auto rounded-md border">
+        {matches.map((a) => (
+          <button
+            key={a.code}
+            type="button"
+            onClick={() => {
+              onChange(a.description);
+              setOpen(false);
+              setSearch("");
+            }}
+            className={`px-3 py-2 text-left text-sm hover:bg-muted ${
+              a.description.toLowerCase() === value.toLowerCase() ? "bg-muted font-medium" : ""
+            }`}
+          >
+            {industryLabel(a.description)}
+          </button>
+        ))}
+        {!isLoading && matches.length === 0 && (
+          <p className="px-3 py-2 text-sm text-muted-foreground">No industry matches that.</p>
+        )}
+      </div>
+      <div className="flex gap-3 text-xs">
+        <button type="button" className="text-muted-foreground underline" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        {value && (
+          <button
+            type="button"
+            className="text-muted-foreground underline"
+            onClick={() => {
+              onChange("");
+              setOpen(false);
+            }}
+          >
+            Clear
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Staff set up a company and its first admin. The company is verified straight away. */
 export function NewCompanyDialog({ onClose }: { onClose: () => void }) {
@@ -131,8 +223,11 @@ export function NewCompanyDialog({ onClose }: { onClose: () => void }) {
           <FormField label="Address">
             <Input value={address} onChange={(e) => setAddress(e.target.value)} />
           </FormField>
-          <FormField label="Industry">
-            <Input value={industry} onChange={(e) => setIndustry(e.target.value)} />
+          <FormField
+            label="Industry"
+            hint={found?.industry && industry === found.industry ? "Filled in from the register." : undefined}
+          >
+            <IndustryPicker value={industry} onChange={setIndustry} />
           </FormField>
 
           <label className="flex items-center gap-2 text-sm">
