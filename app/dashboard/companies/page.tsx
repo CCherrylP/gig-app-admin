@@ -4,7 +4,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, BuildingIcon, Edit02Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, BuildingIcon, Edit02Icon, Link01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import {
   FEE_BOUNDS,
   listCompanies,
   updateCompanyFees,
+  updateCompanyGroup,
   type AdminCompaniesResponse,
   type AdminCompany,
 } from "@/lib/companies";
@@ -41,6 +42,7 @@ export default function CompaniesPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminCompany | null>(null);
   const [team, setTeam] = useState<AdminCompany | null>(null);
+  const [linking, setLinking] = useState<AdminCompany | null>(null);
   const [creating, setCreating] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
@@ -103,6 +105,11 @@ export default function CompaniesPage() {
                       <span className="truncate text-xs text-muted-foreground">
                         {company.uen} · {company.employers} login{company.employers === 1 ? "" : "s"}
                       </span>
+                      {!!company.linkedWith?.length && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          Linked with {company.linkedWith.map((c) => c.name).join(", ")}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs capitalize">{company.verificationStatus}</td>
@@ -118,6 +125,10 @@ export default function CompaniesPage() {
                       <Button variant="outline" size="xs" onClick={() => setTeam(company)}>
                         <HugeiconsIcon icon={UserGroupIcon} strokeWidth={2} />
                         Team
+                      </Button>
+                      <Button variant="outline" size="xs" onClick={() => setLinking(company)}>
+                        <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
+                        Link
                       </Button>
                       <Button variant="outline" size="xs" onClick={() => setEditing(company)}>
                         <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
@@ -136,8 +147,85 @@ export default function CompaniesPage() {
         <EditFeesDialog company={editing} defaults={defaults} onClose={() => setEditing(null)} />
       )}
       {team && <TeamDialog company={team} onClose={() => setTeam(null)} />}
+      {linking && <LinkDialog company={linking} onClose={() => setLinking(null)} />}
       {creating && <NewCompanyDialog onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+/** Links two companies so their master admins can switch between them on the web. */
+function LinkDialog({ company, onClose }: { company: AdminCompany; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [pick, setPick] = useState<AdminCompany | null>(null);
+  const linked = company.linkedWith ?? [];
+
+  const { data } = useQuery({
+    queryKey: ["companies", search.trim()],
+    queryFn: () => listCompanies(search),
+    enabled: search.trim().length >= 2,
+  });
+  const options = (data?.companies ?? []).filter(
+    (c) => c.id !== company.id && !linked.some((l) => l.id === c.id),
+  );
+
+  const save = useMutation({
+    mutationFn: (linkTo: string | null) => updateCompanyGroup(company.id, linkTo),
+    onSuccess: (_row, linkTo) => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      toast.success(linkTo ? `${company.name} is now linked.` : `${company.name} is no longer linked.`);
+      onClose();
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not save. Try again."),
+  });
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Link {company.name}</DialogTitle>
+          <DialogDescription>
+            Master admins of linked companies can switch between them on the web. Each company keeps its own jobs,
+            coins and invoices.
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogBody>
+          {linked.length > 0 && (
+            <FormNote>Linked with {linked.map((c) => c.name).join(", ")}.</FormNote>
+          )}
+          <FormField label="Link with" hint="Search by name or UEN.">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. MCI" autoFocus />
+          </FormField>
+          {options.length > 0 && (
+            <div className="flex max-h-48 flex-col overflow-y-auto rounded-md border">
+              {options.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setPick(c)}
+                  className={`px-3 py-2 text-left text-sm hover:bg-muted ${pick?.id === c.id ? "bg-muted font-medium" : ""}`}
+                >
+                  {c.name}
+                  <span className="ml-2 text-xs text-muted-foreground">{c.uen}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </DialogBody>
+
+        <DialogFooter>
+          {linked.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => save.mutate(null)} disabled={save.isPending}>
+              Unlink
+            </Button>
+          )}
+          <Button size="sm" onClick={() => pick && save.mutate(pick.id)} disabled={!pick || save.isPending}>
+            {save.isPending ? "Saving…" : pick ? `Link with ${pick.name}` : "Link"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

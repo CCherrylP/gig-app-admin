@@ -11,6 +11,8 @@ export interface AdminCompany {
   employers: number;
   feePerHourCents: number | null;
   urgentFeePerHourCents: number | null;
+  /** Other companies linked with this one. Missing on an older API. */
+  linkedWith?: Array<{ id: string; name: string }>;
 }
 
 export interface AdminCompaniesResponse {
@@ -108,6 +110,14 @@ export function addCompanyMember(
     `/admin/companies/${id}/team`,
     { method: "POST", body: JSON.stringify(input) },
   );
+}
+
+/** Links this company with another (joins its group), or unlinks it with null. */
+export function updateCompanyGroup(id: string, linkTo: string | null) {
+  return fetchWithAuth<AdminCompany>(`/admin/companies/${id}/group`, {
+    method: "PATCH",
+    body: JSON.stringify({ linkTo }),
+  });
 }
 
 /** Only new listings use the new fees. Posted listings keep their rate. */
