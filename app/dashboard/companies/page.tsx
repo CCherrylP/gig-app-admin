@@ -4,7 +4,15 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, BuildingIcon, Edit02Icon, Link01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import {
+  Add01Icon,
+  BuildingIcon,
+  Edit02Icon,
+  Link01Icon,
+  Search01Icon,
+  Shield01Icon,
+  UserGroupIcon,
+} from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,8 +32,12 @@ import {
   listCompanies,
   updateCompanyFees,
   updateCompanyGroup,
+  updateCompanyAccess,
+  ACCESS_SECTIONS,
+  type AccessRole,
   type AdminCompaniesResponse,
   type AdminCompany,
+  type RoleAccess,
 } from "@/lib/companies";
 import { coins, money } from "@/lib/format";
 import { NewCompanyDialog } from "./new-company-dialog";
@@ -43,6 +55,7 @@ export default function CompaniesPage() {
   const [editing, setEditing] = useState<AdminCompany | null>(null);
   const [team, setTeam] = useState<AdminCompany | null>(null);
   const [linking, setLinking] = useState<AdminCompany | null>(null);
+  const [access, setAccess] = useState<AdminCompany | null>(null);
   const [creating, setCreating] = useState(false);
 
   const { data, isLoading, isError } = useQuery({
@@ -130,6 +143,10 @@ export default function CompaniesPage() {
                         <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
                         Link
                       </Button>
+                      <Button variant="outline" size="xs" onClick={() => setAccess(company)}>
+                        <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} />
+                        Access
+                      </Button>
                       <Button variant="outline" size="xs" onClick={() => setEditing(company)}>
                         <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
                         Edit fees
@@ -148,8 +165,103 @@ export default function CompaniesPage() {
       )}
       {team && <TeamDialog company={team} onClose={() => setTeam(null)} />}
       {linking && <LinkDialog company={linking} onClose={() => setLinking(null)} />}
+      {access && <AccessDialog company={access} onClose={() => setAccess(null)} />}
       {creating && <NewCompanyDialog onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+const ROLES: Array<{ key: AccessRole; label: string }> = [
+  { key: "leader", label: "Team leader" },
+  { key: "member", label: "Member" },
+];
+
+/** What team leaders and members can see. Ticked = on. Master admins always see everything. */
+function AccessDialog({ company, onClose }: { company: AdminCompany; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [hidden, setHidden] = useState<RoleAccess>(() => ({
+    leader: company.roleAccess?.leader ?? [],
+    member: company.roleAccess?.member ?? [],
+  }));
+
+  const toggle = (role: AccessRole, key: string) =>
+    setHidden((was) => ({
+      ...was,
+      [role]: was[role].includes(key) ? was[role].filter((k) => k !== key) : [...was[role], key],
+    }));
+
+  const save = useMutation({
+    mutationFn: () => updateCompanyAccess(company.id, hidden),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      toast.success(`Access saved for ${company.name}.`);
+      onClose();
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not save. Try again."),
+  });
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Access for {company.name}</DialogTitle>
+          <DialogDescription>
+            Untick a section to hide it from that role. Master admins always see everything.
+          </DialogDescription>
+        </DialogHeader>
+
+        <DialogBody>
+          <div className="max-h-[60vh] overflow-y-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-background">
+                <tr className="border-b text-xs text-muted-foreground">
+                  <th className="px-3 py-2 text-left font-medium">Section</th>
+                  {ROLES.map((role) => (
+                    <th key={role.key} className="w-24 px-2 py-2 text-center font-medium">
+                      {role.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ACCESS_SECTIONS.map((section) => (
+                  <tr key={section.key} className="border-b last:border-0">
+                    <td className="px-3 py-2">
+                      <div className="font-medium">{section.label}</div>
+                      <div className="text-xs text-muted-foreground">{section.hint}</div>
+                    </td>
+                    {ROLES.map((role) => (
+                      <td key={role.key} className="px-2 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          className="size-4 cursor-pointer accent-primary"
+                          aria-label={`${section.label} for ${role.label}`}
+                          checked={!hidden[role.key].includes(section.key)}
+                          onChange={() => toggle(role.key, section.key)}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <FormNote>
+            Hiding a section never gives anyone extra powers. Top ups, invoices and adding master admins always stay
+            with master admins.
+          </FormNote>
+        </DialogBody>
+
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

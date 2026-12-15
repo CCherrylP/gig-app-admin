@@ -13,6 +13,38 @@ export interface AdminCompany {
   urgentFeePerHourCents: number | null;
   /** Other companies linked with this one. Missing on an older API. */
   linkedWith?: Array<{ id: string; name: string }>;
+  /** Sections hidden from team leaders and members. Missing on an older API. */
+  roleAccess?: RoleAccess;
+}
+
+export type AccessRole = "leader" | "member";
+export type RoleAccess = Record<AccessRole, string[]>;
+
+/** Every section a company can hide, in the order the settings show them. Keys match the API. */
+export const ACCESS_SECTIONS: Array<{ key: string; label: string; hint: string }> = [
+  { key: "postJob", label: "Post job", hint: "Post new jobs and copy old ones" },
+  { key: "editJob", label: "Edit job", hint: "Change a posted job and its shifts" },
+  { key: "applicants", label: "Applicants and invites", hint: "The Applicants tab, and inviting people" },
+  { key: "schedule", label: "Schedule, shifts and QR", hint: "The Schedule tab and clock-in codes" },
+  { key: "reviews", label: "Reviews", hint: "The Reviews tab" },
+  { key: "attendance", label: "Attendance sheets", hint: "Who worked each shift, and their hours" },
+  { key: "spending", label: "Spending reports", hint: "Spending by job and by month" },
+  { key: "coins", label: "Coins and billing", hint: "The coin balance and activity" },
+  { key: "team", label: "Team", hint: "The Team page and team changes" },
+  { key: "projects", label: "Projects", hint: "Making projects and adding people to them" },
+  { key: "savedRoles", label: "Saved roles", hint: "Saved roles for the job form" },
+  { key: "business", label: "Business details", hint: "Main outlet, shift details and directions" },
+  { key: "crews", label: "Crews", hint: "Saved groups of workers" },
+  { key: "blocked", label: "Blocked list", hint: "Workers the company won't hire again" },
+  { key: "referrals", label: "Company referrals", hint: "Who the team referred" },
+];
+
+/** Saves which sections leaders and members can't see. Master admins always see everything. */
+export function updateCompanyAccess(id: string, access: RoleAccess) {
+  return fetchWithAuth<AdminCompany>(`/admin/companies/${id}/access`, {
+    method: "PATCH",
+    body: JSON.stringify(access),
+  });
 }
 
 export interface AdminCompaniesResponse {
