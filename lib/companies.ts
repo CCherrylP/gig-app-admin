@@ -164,6 +164,16 @@ export function addCompanyMember(
   );
 }
 
+/** A set of linked companies. Their master admins can switch between them. */
+export interface CompanyGroup {
+  id: string;
+  companies: Array<{ id: string; name: string; uen: string }>;
+}
+
+export function listCompanyGroups() {
+  return fetchWithAuth<{ groups: CompanyGroup[] }>("/admin/company-groups");
+}
+
 /** Links this company with another (joins its group), or unlinks it with null. */
 export function updateCompanyGroup(id: string, linkTo: string | null) {
   return fetchWithAuth<AdminCompany>(`/admin/companies/${id}/group`, {

@@ -30,6 +30,7 @@ import { EmptyState, PageHeader, TableShell, TableSkeleton } from "@/components/
 import {
   FEE_BOUNDS,
   listCompanies,
+  listCompanyGroups,
   updateCompanyFees,
   updateCompanyGroup,
   updateCompanyAccess,
@@ -54,7 +55,8 @@ export default function CompaniesPage() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminCompany | null>(null);
   const [team, setTeam] = useState<AdminCompany | null>(null);
-  const [linking, setLinking] = useState<AdminCompany | null>(null);
+  // A company to link, or "new" to pick both.
+  const [linking, setLinking] = useState<LinkTarget | "new" | null>(null);
   const [access, setAccess] = useState<AdminCompany | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -77,6 +79,8 @@ export default function CompaniesPage() {
           New company
         </Button>
       </PageHeader>
+
+      <LinkedCompanies onLink={(company) => setLinking(company ?? "new")} />
 
       <div className="relative max-w-sm">
         <HugeiconsIcon
@@ -164,7 +168,9 @@ export default function CompaniesPage() {
         <EditFeesDialog company={editing} defaults={defaults} onClose={() => setEditing(null)} />
       )}
       {team && <TeamDialog company={team} onClose={() => setTeam(null)} />}
-      {linking && <LinkDialog company={linking} onClose={() => setLinking(null)} />}
+      {linking && (
+        <LinkDialog company={linking === "new" ? undefined : linking} onClose={() => setLinking(null)} />
+      )}
       {access && <AccessDialog company={access} onClose={() => setAccess(null)} />}
       {creating && <NewCompanyDialog onClose={() => setCreating(false)} />}
     </div>
@@ -265,27 +271,75 @@ function AccessDialog({ company, onClose }: { company: AdminCompany; onClose: ()
   );
 }
 
-/** Links two companies so their master admins can switch between them on the web. */
-function LinkDialog({ company, onClose }: { company: AdminCompany; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
-  const [pick, setPick] = useState<AdminCompany | null>(null);
-  const linked = company.linkedWith ?? [];
+type LinkTarget = { id: string; name: string; linkedWith?: Array<{ id: string; name: string }> };
 
+/** Search box with a short list of matching companies to pick from. */
+function CompanySearch({
+  label,
+  exclude,
+  pick,
+  onPick,
+  autoFocus,
+}: {
+  label: string;
+  exclude: string[];
+  pick: AdminCompany | null;
+  onPick: (company: AdminCompany) => void;
+  autoFocus?: boolean;
+}) {
+  const [search, setSearch] = useState("");
   const { data } = useQuery({
     queryKey: ["companies", search.trim()],
     queryFn: () => listCompanies(search),
     enabled: search.trim().length >= 2,
   });
-  const options = (data?.companies ?? []).filter(
-    (c) => c.id !== company.id && !linked.some((l) => l.id === c.id),
+  const options = (data?.companies ?? []).filter((c) => !exclude.includes(c.id));
+
+  return (
+    <>
+      <FormField label={label} hint={pick ? `Picked: ${pick.name}` : "Search by name or UEN."}>
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. MCI" autoFocus={autoFocus} />
+      </FormField>
+      {options.length > 0 && (
+        <div className="flex max-h-40 flex-col overflow-y-auto rounded-md border">
+          {options.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onPick(c)}
+              className={`px-3 py-2 text-left text-sm hover:bg-muted ${pick?.id === c.id ? "bg-muted font-medium" : ""}`}
+            >
+              {c.name}
+              <span className="ml-2 text-xs text-muted-foreground">{c.uen}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
+}
+
+/** Links two companies so their master admins can switch between them on the web.
+ *  With no company given, staff pick both. */
+function LinkDialog({ company, onClose }: { company?: LinkTarget; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [first, setFirst] = useState<AdminCompany | null>(null);
+  const [pick, setPick] = useState<AdminCompany | null>(null);
+  const source: LinkTarget | null = company ?? first;
+  const linked = source?.linkedWith ?? [];
 
   const save = useMutation({
-    mutationFn: (linkTo: string | null) => updateCompanyGroup(company.id, linkTo),
+    // Already in a group: the picked company joins it. Otherwise this one joins the picked company.
+    mutationFn: (linkTo: string | null) =>
+      linkTo && linked.length > 0 ? updateCompanyGroup(linkTo, source!.id) : updateCompanyGroup(source!.id, linkTo),
     onSuccess: (_row, linkTo) => {
       queryClient.invalidateQueries({ queryKey: ["companies"] });
-      toast.success(linkTo ? `${company.name} is now linked.` : `${company.name} is no longer linked.`);
+      queryClient.invalidateQueries({ queryKey: ["company-groups"] });
+      toast.success(
+        linkTo
+          ? `${source!.name} and ${pick?.name ?? "the other company"} are now linked.`
+          : `${source!.name} is no longer linked.`,
+      );
       onClose();
     },
     onError: (error: Error) => toast.error(error.message || "Could not save. Try again."),
@@ -295,7 +349,7 @@ function LinkDialog({ company, onClose }: { company: AdminCompany; onClose: () =
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Link {company.name}</DialogTitle>
+          <DialogTitle>{company ? `Link ${company.name}` : "Link two companies"}</DialogTitle>
           <DialogDescription>
             Master admins of linked companies can switch between them on the web. Each company keeps its own jobs,
             coins and invoices.
@@ -303,41 +357,120 @@ function LinkDialog({ company, onClose }: { company: AdminCompany; onClose: () =
         </DialogHeader>
 
         <DialogBody>
-          {linked.length > 0 && (
-            <FormNote>Linked with {linked.map((c) => c.name).join(", ")}.</FormNote>
+          {!company && (
+            <CompanySearch
+              label="First company"
+              exclude={pick ? [pick.id] : []}
+              pick={first}
+              onPick={setFirst}
+              autoFocus
+            />
           )}
-          <FormField label="Link with" hint="Search by name or UEN.">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. MCI" autoFocus />
-          </FormField>
-          {options.length > 0 && (
-            <div className="flex max-h-48 flex-col overflow-y-auto rounded-md border">
-              {options.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setPick(c)}
-                  className={`px-3 py-2 text-left text-sm hover:bg-muted ${pick?.id === c.id ? "bg-muted font-medium" : ""}`}
-                >
-                  {c.name}
-                  <span className="ml-2 text-xs text-muted-foreground">{c.uen}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          {linked.length > 0 && <FormNote>Linked with {linked.map((c) => c.name).join(", ")}.</FormNote>}
+          <CompanySearch
+            label={company ? "Link with" : "Second company"}
+            exclude={[...(source ? [source.id] : []), ...linked.map((l) => l.id)]}
+            pick={pick}
+            onPick={setPick}
+            autoFocus={Boolean(company)}
+          />
         </DialogBody>
 
         <DialogFooter>
-          {linked.length > 0 && (
+          {company && linked.length > 0 && (
             <Button variant="outline" size="sm" onClick={() => save.mutate(null)} disabled={save.isPending}>
               Unlink
             </Button>
           )}
-          <Button size="sm" onClick={() => pick && save.mutate(pick.id)} disabled={!pick || save.isPending}>
+          <Button
+            size="sm"
+            onClick={() => pick && save.mutate(pick.id)}
+            disabled={!source || !pick || save.isPending}
+          >
             {save.isPending ? "Saving…" : pick ? `Link with ${pick.name}` : "Link"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Every set of linked companies, with a way to add, remove and start new links. */
+function LinkedCompanies({ onLink }: { onLink: (company?: LinkTarget) => void }) {
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["company-groups"], queryFn: listCompanyGroups });
+  const groups = data?.groups ?? [];
+
+  const unlink = useMutation({
+    mutationFn: (company: { id: string; name: string }) => updateCompanyGroup(company.id, null),
+    onSuccess: (_row, company) => {
+      queryClient.invalidateQueries({ queryKey: ["companies"] });
+      queryClient.invalidateQueries({ queryKey: ["company-groups"] });
+      toast.success(`${company.name} is no longer linked.`);
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not unlink. Try again."),
+  });
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">Linked companies</p>
+            <p className="text-xs text-muted-foreground">
+              Master admins of linked companies can switch between them on the website. Each keeps its own jobs, coins
+              and invoices.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => onLink()}>
+            <HugeiconsIcon icon={Link01Icon} strokeWidth={2} />
+            Link two companies
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <p className="text-xs text-muted-foreground">Loading…</p>
+        ) : groups.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No companies are linked yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {groups.map((group) => (
+              <li key={group.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
+                {group.companies.map((c) => (
+                  <span key={c.id} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">
+                    {c.name}
+                    <button
+                      type="button"
+                      aria-label={`Unlink ${c.name}`}
+                      title={`Unlink ${c.name}`}
+                      disabled={unlink.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Unlink ${c.name}? Its master admins can no longer switch to the others.`))
+                          unlink.mutate(c);
+                      }}
+                      className="ml-0.5 text-muted-foreground hover:text-destructive"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => {
+                    const [main, ...rest] = group.companies;
+                    onLink({ id: main.id, name: main.name, linkedWith: rest });
+                  }}
+                >
+                  <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+                  Add company
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
