@@ -201,6 +201,12 @@ export function nextWorkingDay(from = today()) {
   return day;
 }
 
+/** The next Monday after today, the usual payday. Public holidays are not moved. */
+export function nextMonday(from = today()) {
+  const ahead = ((8 - weekdayOf(from)) % 7) || 7;
+  return addDays(from, ahead);
+}
+
 /** Why a value date can't be used, or null when it is fine. Public holidays are not checked. */
 export function valueDateProblem(day: string, now = today()): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "Pick a value date.";

@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, BankIcon } from "@hugeicons/core-free-icons";
+import {
+  Alert02Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  BankIcon,
+} from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -22,15 +27,16 @@ import {
   downloadBankFile,
   exportedBefore,
   lastBankFileDownload,
-  nextWorkingDay,
+  nextMonday,
   rowIdsFor,
   stampBankExport,
   valueDateProblem,
 } from "@/lib/bank-file";
-import { FormField, selectClass } from "@/components/dashboard/form";
+import { FormField } from "@/components/dashboard/form";
 import { money } from "@/lib/format";
-import type { PayrollRow } from "@/lib/reports";
+import { today, type PayrollRow } from "@/lib/reports";
 import { getSettings, updateSettings, type PlatformSettingsPatch } from "@/lib/settings";
+import { cn } from "@/lib/utils";
 
 /** "27 Oct, 5:11 pm" in Singapore time. */
 const when = (iso: string) =>
@@ -43,6 +49,50 @@ const when = (iso: string) =>
   });
 
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+
+/** 'YYYY-MM-DD' as a UTC date, so no time zone moves the day. */
+const utcDate = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+};
+
+/** "Monday, 22 Dec 2026". */
+const longDate = (day: string) =>
+  utcDate(day).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** One numbered part of the dialog: a heading, then its content. */
+function Step({
+  n,
+  title,
+  aside,
+  children,
+}: {
+  n: number;
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+            {n}
+          </span>
+          {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /** One name and amount in a list. */
 function PersonRow({ name, note, cents }: { name: string; note?: string; cents: number }) {
@@ -84,7 +134,7 @@ const exportedPeople = (rows: PayrollRow[]) => {
 };
 
 /** The company and account the bank file pays from. Saved for every admin. */
-function PayerSection({ onEditingChange }: { onEditingChange: (editing: boolean) => void }) {
+function PayerStep({ onEditingChange }: { onEditingChange: (editing: boolean) => void }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["settings"], queryFn: getSettings });
   const [draft, setDraft] = useState<{ name: string; account: string; orgId: string } | null>(null);
@@ -104,34 +154,38 @@ function PayerSection({ onEditingChange }: { onEditingChange: (editing: boolean)
     onError: (error: Error) => toast.error(error.message || "Could not save the paying account."),
   });
 
+  const editButton = data && !draft && (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() =>
+        setEditing({ name: data.bankPayerName, account: data.bankPayerAccount, orgId: data.bankPayerOrgId })
+      }
+    >
+      Edit
+    </Button>
+  );
+
   if (isLoading || !data) {
-    return <p className="text-sm text-muted-foreground">Loading the paying account…</p>;
+    return (
+      <Step n={1} title="Paying from">
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </Step>
+    );
   }
 
   if (!draft) {
     return (
-      <section className="flex items-start justify-between gap-4 rounded-lg border px-4 py-3">
-        <div className="min-w-0 space-y-0.5">
-          <p className="text-xs text-muted-foreground">Paying from</p>
-          <p className="truncate text-sm font-medium">{data.bankPayerName}</p>
-          <p className="text-xs text-muted-foreground">
-            Account {data.bankPayerAccount} · Org ID {data.bankPayerOrgId}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setEditing({
-              name: data.bankPayerName,
-              account: data.bankPayerAccount,
-              orgId: data.bankPayerOrgId,
-            })
-          }
-        >
-          Edit
-        </Button>
-      </section>
+      <Step n={1} title="Paying from" aside={editButton}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-lg bg-muted/50 px-4 py-3 text-sm">
+          <dt className="text-muted-foreground">Company</dt>
+          <dd className="font-medium">{data.bankPayerName}</dd>
+          <dt className="text-muted-foreground">Account</dt>
+          <dd className="tabular-nums">{data.bankPayerAccount}</dd>
+          <dt className="text-muted-foreground">Org ID</dt>
+          <dd>{data.bankPayerOrgId}</dd>
+        </dl>
+      </Step>
     );
   }
 
@@ -143,43 +197,113 @@ function PayerSection({ onEditingChange }: { onEditingChange: (editing: boolean)
   const changed = Object.keys(patch).length > 0;
 
   return (
-    <section className="space-y-3 rounded-lg border px-4 py-3">
-      <p className="text-sm font-medium">Paying from</p>
-      <FormField label="Company name" htmlFor="payer-name">
-        <Input
-          id="payer-name"
-          value={draft.name}
-          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-        />
-      </FormField>
-      <FormField label="Bank account number" htmlFor="payer-account" hint="Digits only. Dashes are taken out.">
-        <Input
-          id="payer-account"
-          inputMode="numeric"
-          value={draft.account}
-          onChange={(event) => setDraft({ ...draft, account: event.target.value })}
-        />
-      </FormField>
-      <FormField label="Organisation ID" htmlFor="payer-org" hint="The company ID the bank gave you.">
-        <Input
-          id="payer-org"
-          value={draft.orgId}
-          onChange={(event) => setDraft({ ...draft, orgId: event.target.value })}
-        />
-      </FormField>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={() => setEditing(null)} disabled={save.isPending}>
-          Cancel
-        </Button>
-        <Button size="sm" onClick={() => save.mutate(patch)} disabled={!changed || save.isPending}>
-          {save.isPending ? "Saving…" : "Save"}
-        </Button>
+    <Step n={1} title="Paying from">
+      <div className="space-y-3 rounded-lg border px-4 py-3">
+        <FormField label="Company name" htmlFor="payer-name">
+          <Input
+            id="payer-name"
+            value={draft.name}
+            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          />
+        </FormField>
+        <FormField label="Bank account number" htmlFor="payer-account" hint="Dashes are taken out.">
+          <Input
+            id="payer-account"
+            inputMode="numeric"
+            value={draft.account}
+            onChange={(event) => setDraft({ ...draft, account: event.target.value })}
+          />
+        </FormField>
+        <FormField label="Organisation ID" htmlFor="payer-org" hint="The company ID the bank gave you.">
+          <Input
+            id="payer-org"
+            value={draft.orgId}
+            onChange={(event) => setDraft({ ...draft, orgId: event.target.value })}
+          />
+        </FormField>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => setEditing(null)} disabled={save.isPending}>
+            Cancel
+          </Button>
+          <Button size="sm" onClick={() => save.mutate(patch)} disabled={!changed || save.isPending}>
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
       </div>
-    </section>
+    </Step>
   );
 }
 
-/** THE BANK UPLOAD FILE, on both payroll pages. Behind a dialog so the value
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** A month grid to pick the payment date. Weekends and past days can't be picked. */
+function DateCalendar({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  const now = today();
+  const [month, setMonth] = useState(() => value.slice(0, 7) || now.slice(0, 7));
+
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1));
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  // Monday-led week: Sunday (0) sits in the last column.
+  const blanks = (first.getUTCDay() + 6) % 7;
+  const label = first.toLocaleDateString("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
+
+  const shift = (by: number) => {
+    const next = new Date(Date.UTC(y, m - 1 + by, 1));
+    setMonth(next.toISOString().slice(0, 7));
+  };
+
+  const days = Array.from({ length: daysInMonth }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`);
+
+  return (
+    <div className="w-full max-w-xs rounded-lg border p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <Button variant="ghost" size="icon" className="size-8" onClick={() => shift(-1)} aria-label="Previous month">
+          <HugeiconsIcon icon={ArrowLeft01Icon} strokeWidth={1.8} className="size-4" />
+        </Button>
+        <p className="text-sm font-medium">{label}</p>
+        <Button variant="ghost" size="icon" className="size-8" onClick={() => shift(1)} aria-label="Next month">
+          <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.8} className="size-4" />
+        </Button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {WEEKDAYS.map((day) => (
+          <span key={day} className="py-1 text-xs text-muted-foreground">
+            {day}
+          </span>
+        ))}
+        {Array.from({ length: blanks }, (_, i) => (
+          <span key={`blank-${i}`} />
+        ))}
+        {days.map((day) => {
+          const disabled = valueDateProblem(day, now) !== null;
+          const selected = day === value;
+          return (
+            <button
+              key={day}
+              type="button"
+              disabled={disabled}
+              onClick={() => onChange(day)}
+              className={cn(
+                "h-8 rounded-md text-sm tabular-nums transition-colors",
+                selected
+                  ? "bg-primary font-medium text-primary-foreground"
+                  : disabled
+                    ? "cursor-not-allowed text-muted-foreground/40"
+                    : "hover:bg-muted",
+                day === now && !selected && "ring-1 ring-border",
+              )}
+            >
+              {Number(day.slice(8))}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** THE BANK UPLOAD FILE, on both payroll pages. Behind a dialog so the payment
  *  date and who is NOT in the file are seen before money moves. */
 export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
   const [open, setOpen] = useState(false);
@@ -190,18 +314,18 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
   const [busy, setBusy] = useState(false);
   const [editingPayer, setEditingPayer] = useState(false);
 
-  // Rows an earlier file had are left out unless "Export again" is ticked.
+  // Rows an earlier file had are left out unless "Add them again" is ticked.
   const fresh = useMemo(() => rows.filter((row) => !row.bankExportedAt), [rows]);
   const earlier = useMemo(() => exportedPeople(rows), [rows]);
   const plan = useMemo(() => bankFilePlan(again ? rows : fresh), [again, rows, fresh]);
   const total = plan.lines.reduce((sum, line) => sum + line.cents, 0);
   const everyone = useMemo(() => bankFilePlan(rows), [rows]);
   const anyReady = everyone.lines.length + everyone.skipped.length > 0;
-  const dateProblem = valueDate ? valueDateProblem(valueDate) : null;
+  const dateProblem = valueDate ? valueDateProblem(valueDate) : "Pick a payment date.";
 
   // The default date and the last download are read when the dialog opens, not when the page loads.
   const openDialog = () => {
-    setValueDate(nextWorkingDay());
+    setValueDate(nextMonday());
     setLast(lastBankFileDownload());
     setUnderstood(false);
     setAgain(false);
@@ -243,6 +367,17 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
     }
   };
 
+  const blocker =
+    plan.lines.length === 0
+      ? "No one to put in the file."
+      : editingPayer
+        ? "Save or cancel the paying account first."
+        : dateProblem
+          ? dateProblem
+          : !understood
+            ? "Tick the check in step 4 to continue."
+            : null;
+
   return (
     <>
       <Button onClick={openDialog} disabled={!anyReady}>
@@ -255,165 +390,136 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
           <DialogHeader>
             <DialogTitle>Download bank file</DialogTitle>
             <DialogDescription>
-              The bank file for everyone paid by bank transfer. Each file gets the next batch
-              number. Mark them as paid here once accounts confirm.
+              Send the file to accounts to upload to the bank. Mark people as paid here once
+              accounts confirm.
             </DialogDescription>
-            <ol className="mt-3 grid grid-cols-3 gap-2 text-xs">
-              {["Download the file", "Send it to accounts", "Accounts upload it to the bank"].map((step, i) => (
-                <li key={step} className="flex items-center gap-2 rounded-md bg-muted px-2.5 py-2">
-                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-background font-medium">
-                    {i + 1}
-                  </span>
-                  {step}
-                </li>
-              ))}
-            </ol>
           </DialogHeader>
 
-          <div className="max-h-[60vh] space-y-5 overflow-y-auto px-6 pb-6">
-            <PayerSection onEditingChange={setEditingPayer} />
+          <div className="max-h-[65vh] space-y-6 overflow-y-auto px-6 pb-6">
+            <PayerStep onEditingChange={setEditingPayer} />
 
-            <section className="rounded-lg border">
-              <div className="flex items-end justify-between gap-4 border-b px-4 py-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">In this file</p>
-                  <p className="text-sm font-medium">{people(plan.lines.length)}</p>
-                </div>
-                <p className="text-2xl font-semibold tabular-nums">{money(total)}</p>
-              </div>
+            <hr />
+
+            <Step n={2} title="Payment date">
+              <p className="text-sm">
+                {valueDate ? (
+                  <span className="font-medium">{longDate(valueDate)}</span>
+                ) : (
+                  <span className="text-muted-foreground">No date picked</span>
+                )}
+                <span className="text-muted-foreground"> · the day the money reaches their bank</span>
+              </p>
+              <DateCalendar value={valueDate} onChange={setValueDate} />
+              <p className="text-xs text-muted-foreground">
+                Set to next Monday. If it&apos;s a public holiday, pick the next working day.
+              </p>
+            </Step>
+
+            <hr />
+
+            <Step
+              n={3}
+              title="Who gets paid"
+              aside={
+                <span className="text-sm text-muted-foreground">
+                  {people(plan.lines.length)} ·{" "}
+                  <span className="font-semibold text-foreground tabular-nums">{money(total)}</span>
+                </span>
+              }
+            >
               {plan.lines.length > 0 ? (
-                <ul className="divide-y px-4">
+                <ul className="divide-y rounded-lg border px-4">
                   {plan.lines.map((line) => (
                     <PersonRow key={line.candidateId} name={line.name} cents={line.cents} />
                   ))}
                 </ul>
               ) : (
-                <p className="px-4 py-3 text-sm text-muted-foreground">
+                <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
                   No one can go in the file right now.
                 </p>
               )}
-            </section>
 
-            <div className="space-y-1.5">
-              <label htmlFor="value-date" className="text-sm font-medium">
-                Payment date
-              </label>
-              <input
-                id="value-date"
-                type="date"
-                value={valueDate}
-                onChange={(event) => setValueDate(event.target.value || nextWorkingDay())}
-                className={selectClass}
-              />
-              <p className="text-xs text-muted-foreground">
-                {dateProblem ?? "The day the money reaches their bank."}
-              </p>
-            </div>
+              {plan.skipped.length > 0 && (
+                <div className="space-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40">
+                  <p className="text-sm font-medium">Not in the file: pay these yourself</p>
+                  <ul className="divide-y divide-amber-200 dark:divide-amber-900">
+                    {plan.skipped.map((person) => (
+                      <PersonRow
+                        key={person.candidateId}
+                        name={person.name}
+                        note={person.reason}
+                        cents={person.cents}
+                      />
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-            {plan.skipped.length > 0 && (
-              <section className="space-y-1">
-                <h3 className="text-sm font-medium">Pay these yourself</h3>
-                <p className="text-xs text-muted-foreground">
-                  They can&apos;t go in the bank file. Pay them another way, then mark them as paid.
-                </p>
-                <ul className="divide-y rounded-lg border px-4">
-                  {plan.skipped.map((person) => (
-                    <PersonRow
-                      key={person.candidateId}
-                      name={person.name}
-                      note={person.reason}
-                      cents={person.cents}
+              {earlier.length > 0 && (
+                <div className="space-y-1.5 rounded-lg border bg-muted/50 px-4 py-3">
+                  <p className="text-sm font-medium">Already in an earlier file</p>
+                  <p className="text-xs text-muted-foreground">
+                    {again ? "They will be added to this file too." : "Left out, so they aren't paid twice."}
+                  </p>
+                  <ul className="divide-y">
+                    {earlier.map((person) => (
+                      <PersonRow
+                        key={person.candidateId}
+                        name={person.name}
+                        note={person.line}
+                        cents={person.cents}
+                      />
+                    ))}
+                  </ul>
+                  <label className="flex items-start gap-2 pt-1 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-primary"
+                      checked={again}
+                      onChange={(event) => setAgain(event.target.checked)}
                     />
-                  ))}
-                </ul>
-              </section>
-            )}
+                    Add them again. Only if that file was never sent to accounts.
+                  </label>
+                </div>
+              )}
+            </Step>
 
-            {earlier.length > 0 && (
-              <section className="space-y-1">
-                <h3 className="text-sm font-medium">Already in an earlier file</h3>
-                <p className="text-xs text-muted-foreground">
-                  {again
-                    ? "They will be added to this file too."
-                    : "Left out, so they aren't paid twice."}
-                </p>
-                <ul className="divide-y rounded-lg border px-4">
-                  {earlier.map((person) => (
-                    <PersonRow
-                      key={person.candidateId}
-                      name={person.name}
-                      note={person.line}
-                      cents={person.cents}
-                    />
-                  ))}
-                </ul>
-                <label className="flex items-start gap-2 pt-1 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 accent-primary"
-                    checked={again}
-                    onChange={(event) => setAgain(event.target.checked)}
+            <hr />
+
+            <Step n={4} title="Check before you download">
+              <div className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
+                <div className="flex gap-2 text-sm">
+                  <HugeiconsIcon
+                    icon={Alert02Icon}
+                    strokeWidth={1.8}
+                    className="mt-0.5 size-4 shrink-0 text-destructive"
                   />
-                  Add them again. Only if that file was never sent to accounts.
-                </label>
-              </section>
-            )}
-
-            <section className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-              <div className="flex gap-2">
-                <HugeiconsIcon
-                  icon={Alert02Icon}
-                  strokeWidth={1.8}
-                  className="mt-0.5 size-4 shrink-0 text-destructive"
-                />
-                <div className="space-y-1 text-sm">
-                  <p className="font-medium">Check you haven&apos;t paid them already</p>
                   <p className="text-muted-foreground">
                     {last
                       ? `You last downloaded a file on ${when(last.at)} (${people(last.people)}, ${money(last.cents)}). If it was sent to accounts, the same people could be paid twice.`
                       : "You haven't downloaded a file in this browser. Another admin may have, so check before you send it."}
                   </p>
                 </div>
+                <label className="flex items-start gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 accent-primary"
+                    checked={understood}
+                    onChange={(event) => setUnderstood(event.target.checked)}
+                  />
+                  I checked. No one here was in a file already sent to accounts.
+                </label>
               </div>
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-primary"
-                  checked={understood}
-                  onChange={(event) => setUnderstood(event.target.checked)}
-                />
-                I checked. No one in this file was in a file already sent to accounts.
-              </label>
-            </section>
+            </Step>
           </div>
 
-          <DialogFooter className="justify-between">
-            <p className="text-xs text-muted-foreground">
-              {plan.lines.length === 0
-                ? "No one to put in the file."
-                : editingPayer
-                  ? "Save or cancel the paying account first."
-                  : !valueDate || dateProblem
-                  ? "Pick a payment date."
-                  : !understood
-                    ? "Tick the check above to continue."
-                    : ""}
-            </p>
+          <DialogFooter className="items-center justify-between">
+            <p className="text-xs text-muted-foreground">{blocker ?? ""}</p>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button
-                disabled={
-                  busy ||
-                  editingPayer ||
-                  plan.lines.length === 0 ||
-                  !valueDate ||
-                  Boolean(dateProblem) ||
-                  !understood
-                }
-                onClick={download}
-              >
+              <Button disabled={busy || blocker !== null} onClick={download}>
                 <HugeiconsIcon icon={BankIcon} strokeWidth={1.5} className="size-4" />
                 {busy ? "Preparing…" : again ? "Download again" : "Download file"}
               </Button>
