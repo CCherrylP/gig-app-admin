@@ -116,7 +116,10 @@ const exportedLine = (rows: PayrollRow[]) => {
   const at = latest?.bankExportedAt
     ? new Date(latest.bankExportedAt).toLocaleString("en-SG", { timeZone: "Asia/Singapore" })
     : "an earlier time";
-  return `Already exported by ${latest?.bankExportedByName ?? "another admin"} at ${at}`;
+  const by = `${latest?.bankExportedByName ?? "another admin"} at ${at}`;
+  return latest?.bankBatch != null
+    ? `Batch ${batchId(latest.bankBatch)}, exported by ${by}`
+    : `Already exported by ${by}`;
 };
 
 /** Earlier-exported rows, one entry per person. */

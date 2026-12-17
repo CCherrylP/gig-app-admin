@@ -79,6 +79,8 @@ export interface PayrollRow {
   /** When this row first went into a bank file, and who downloaded it. Missing on an older API. */
   bankExportedAt?: string | null;
   bankExportedByName?: string | null;
+  /** The batch number of the latest bank file this payout was in. */
+  bankBatch?: number | null;
 }
 
 /** Counts are shifts only. Cents include referral bonuses. */

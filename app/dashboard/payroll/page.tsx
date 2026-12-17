@@ -57,6 +57,7 @@ import {
 import { date, money } from "@/lib/format";
 import { payoutProof } from "@/lib/payouts";
 import { BankFileButton } from "@/components/dashboard/bank-file-button";
+import { batchId } from "@/lib/bank-file";
 import { RevealNumber } from "@/components/dashboard/reveal-number";
 
 // Who we owe money to, and whether it has gone out.
@@ -625,6 +626,9 @@ function Row({
           label={STATUS_LABEL[row.status]}
           styles={STATUS_STYLES}
         />
+        {row.bankBatch != null && (
+          <div className="mt-1 text-xs text-muted-foreground">Batch {batchId(row.bankBatch)}</div>
+        )}
       </td>
     </tr>
   );

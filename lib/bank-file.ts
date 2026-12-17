@@ -63,14 +63,9 @@ export interface BankFilePayer {
 /** Batch 7 is "00007" in its own column. */
 export const batchId = (batch: number) => String(batch).padStart(5, "0");
 
-// Spelled out, because en-GB now writes September as "Sept".
-const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-
-/** "007 SALARY 22 DEC 2026": the file's label in the bank's records. */
-export const batchReference = (batch: number, payDate: string) => {
-  const [y, m, d] = payDate.split("-");
-  return `${String(batch).padStart(3, "0")} SALARY ${d} ${MONTHS[Number(m) - 1]} ${y}`;
-};
+/** "ADHOC2026120007": app name, pay month, batch. Letters and digits only, 15 characters. */
+export const batchReference = (batch: number, payDate: string) =>
+  `ADHOC${payDate.slice(0, 7).replace("-", "")}${String(batch).padStart(4, "0")}`;
 
 /** The banks the app offers (gig-app PayoutDetails) to their SWIFT codes. Retail
  *  codes where a bank has two — these are personal accounts. */
