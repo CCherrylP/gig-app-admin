@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   bankFilePlan,
+  batchId,
   downloadBankFile,
   exportedBefore,
   lastBankFileDownload,
@@ -125,8 +126,13 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
         toast.error("No one is left to include in the file. Reload the page to see who was exported.");
         return;
       }
+      if (answer.batch == null) {
+        toast.error("Could not get a batch number. Try again.");
+        return;
+      }
 
-      downloadBankFile(final.lines, valueDate);
+      downloadBankFile(final.lines, valueDate, answer.batch);
+      toast.success(`Downloaded batch ${batchId(answer.batch)}.`);
       if (again) toast.warning("This file includes people from an earlier file. Upload only one of them.");
       setOpen(false);
     } catch (cause) {
@@ -148,11 +154,11 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
           <DialogHeader>
             <DialogTitle>Download bank file</DialogTitle>
             <DialogDescription>
-              The OCBC file for everyone paid by bank transfer. Mark them as paid here once
-              accounts confirm.
+              The bank file for everyone paid by bank transfer. Each file gets the next batch
+              number. Mark them as paid here once accounts confirm.
             </DialogDescription>
             <ol className="mt-3 grid grid-cols-3 gap-2 text-xs">
-              {["Download the file", "Send it to accounts", "Accounts upload it to OCBC"].map((step, i) => (
+              {["Download the file", "Send it to accounts", "Accounts upload it to the bank"].map((step, i) => (
                 <li key={step} className="flex items-center gap-2 rounded-md bg-muted px-2.5 py-2">
                   <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-background font-medium">
                     {i + 1}
