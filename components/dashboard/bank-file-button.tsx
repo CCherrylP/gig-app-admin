@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, BankIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -25,9 +27,10 @@ import {
   stampBankExport,
   valueDateProblem,
 } from "@/lib/bank-file";
-import { selectClass } from "@/components/dashboard/form";
+import { FormField, selectClass } from "@/components/dashboard/form";
 import { money } from "@/lib/format";
 import type { PayrollRow } from "@/lib/reports";
+import { getSettings, updateSettings, type PlatformSettingsPatch } from "@/lib/settings";
 
 /** "27 Oct, 5:11 pm" in Singapore time. */
 const when = (iso: string) =>
@@ -80,6 +83,102 @@ const exportedPeople = (rows: PayrollRow[]) => {
   }));
 };
 
+/** The company and account the bank file pays from. Saved for every admin. */
+function PayerSection({ onEditingChange }: { onEditingChange: (editing: boolean) => void }) {
+  const queryClient = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ["settings"], queryFn: getSettings });
+  const [draft, setDraft] = useState<{ name: string; account: string; orgId: string } | null>(null);
+
+  const setEditing = (next: typeof draft) => {
+    setDraft(next);
+    onEditingChange(next !== null);
+  };
+
+  const save = useMutation({
+    mutationFn: (patch: PlatformSettingsPatch) => updateSettings(patch),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(["settings"], settings);
+      setEditing(null);
+      toast.success("Paying account saved.");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not save the paying account."),
+  });
+
+  if (isLoading || !data) {
+    return <p className="text-sm text-muted-foreground">Loading the paying account…</p>;
+  }
+
+  if (!draft) {
+    return (
+      <section className="flex items-start justify-between gap-4 rounded-lg border px-4 py-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-xs text-muted-foreground">Paying from</p>
+          <p className="truncate text-sm font-medium">{data.bankPayerName}</p>
+          <p className="text-xs text-muted-foreground">
+            Account {data.bankPayerAccount} · Org ID {data.bankPayerOrgId}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            setEditing({
+              name: data.bankPayerName,
+              account: data.bankPayerAccount,
+              orgId: data.bankPayerOrgId,
+            })
+          }
+        >
+          Edit
+        </Button>
+      </section>
+    );
+  }
+
+  // Only what changed, so a save never overwrites another admin's edit to a field left alone.
+  const patch: PlatformSettingsPatch = {};
+  if (draft.name.trim() !== data.bankPayerName) patch.bankPayerName = draft.name;
+  if (draft.account.trim() !== data.bankPayerAccount) patch.bankPayerAccount = draft.account;
+  if (draft.orgId.trim() !== data.bankPayerOrgId) patch.bankPayerOrgId = draft.orgId;
+  const changed = Object.keys(patch).length > 0;
+
+  return (
+    <section className="space-y-3 rounded-lg border px-4 py-3">
+      <p className="text-sm font-medium">Paying from</p>
+      <FormField label="Company name" htmlFor="payer-name">
+        <Input
+          id="payer-name"
+          value={draft.name}
+          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+        />
+      </FormField>
+      <FormField label="Bank account number" htmlFor="payer-account" hint="Digits only. Dashes are taken out.">
+        <Input
+          id="payer-account"
+          inputMode="numeric"
+          value={draft.account}
+          onChange={(event) => setDraft({ ...draft, account: event.target.value })}
+        />
+      </FormField>
+      <FormField label="Organisation ID" htmlFor="payer-org" hint="The company ID the bank gave you.">
+        <Input
+          id="payer-org"
+          value={draft.orgId}
+          onChange={(event) => setDraft({ ...draft, orgId: event.target.value })}
+        />
+      </FormField>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={() => setEditing(null)} disabled={save.isPending}>
+          Cancel
+        </Button>
+        <Button size="sm" onClick={() => save.mutate(patch)} disabled={!changed || save.isPending}>
+          {save.isPending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** THE BANK UPLOAD FILE, on both payroll pages. Behind a dialog so the value
  *  date and who is NOT in the file are seen before money moves. */
 export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
@@ -89,6 +188,7 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
   const [understood, setUnderstood] = useState(false);
   const [again, setAgain] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editingPayer, setEditingPayer] = useState(false);
 
   // Rows an earlier file had are left out unless "Export again" is ticked.
   const fresh = useMemo(() => rows.filter((row) => !row.bankExportedAt), [rows]);
@@ -105,6 +205,7 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
     setLast(lastBankFileDownload());
     setUnderstood(false);
     setAgain(false);
+    setEditingPayer(false);
     setOpen(true);
   };
 
@@ -131,7 +232,7 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
         return;
       }
 
-      downloadBankFile(final.lines, valueDate, answer.batch);
+      downloadBankFile(final.lines, valueDate, answer.batch, answer.payer);
       toast.success(`Downloaded batch ${batchId(answer.batch)}.`);
       if (again) toast.warning("This file includes people from an earlier file. Upload only one of them.");
       setOpen(false);
@@ -170,6 +271,8 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
           </DialogHeader>
 
           <div className="max-h-[60vh] space-y-5 overflow-y-auto px-6 pb-6">
+            <PayerSection onEditingChange={setEditingPayer} />
+
             <section className="rounded-lg border">
               <div className="flex items-end justify-between gap-4 border-b px-4 py-3">
                 <div>
@@ -288,7 +391,9 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
             <p className="text-xs text-muted-foreground">
               {plan.lines.length === 0
                 ? "No one to put in the file."
-                : !valueDate || dateProblem
+                : editingPayer
+                  ? "Save or cancel the paying account first."
+                  : !valueDate || dateProblem
                   ? "Pick a payment date."
                   : !understood
                     ? "Tick the check above to continue."
@@ -301,6 +406,7 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
               <Button
                 disabled={
                   busy ||
+                  editingPayer ||
                   plan.lines.length === 0 ||
                   !valueDate ||
                   Boolean(dateProblem) ||

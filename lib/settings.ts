@@ -90,6 +90,11 @@ export interface PlatformSettings {
   /** e.g. https://adhoc.sg. Links are `${base}/r/${code}`. Null shares the code only. */
   referralLinkBase: string | null;
 
+  /** Who pays in the bank file: org ID, account (digits only), company name. */
+  bankPayerOrgId: string;
+  bankPayerAccount: string;
+  bankPayerName: string;
+
   updatedAt: string;
   updatedById: string | null;
 }
@@ -121,6 +126,9 @@ export type PlatformSettingsPatch = Partial<
     | "referralActiveDays"
     // Null clears it.
     | "referralLinkBase"
+    | "bankPayerOrgId"
+    | "bankPayerAccount"
+    | "bankPayerName"
   >
 >;
 

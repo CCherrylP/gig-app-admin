@@ -63,7 +63,13 @@ import { cn } from "@/lib/utils";
  *  mean a field whose "value" is an object pretending to be a number. */
 type NumericKey = Exclude<
   keyof PlatformSettingsPatch,
-  "roleTypeCaps" | "referralLinkBase" | "freeTopUpOn"
+  | "roleTypeCaps"
+  | "referralLinkBase"
+  | "freeTopUpOn"
+  // Edited in the payroll bank file dialog, not here.
+  | "bankPayerOrgId"
+  | "bankPayerAccount"
+  | "bankPayerName"
 >;
 
 const FIELDS: {

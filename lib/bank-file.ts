@@ -16,6 +16,8 @@ export interface BankExportResponse {
   alreadyExported: PayrollRow[];
   /** This file's running batch number from the server (1, 2, 3...). Null when `rows` is empty. */
   batch: number | null;
+  /** Who pays, as saved in admin settings. */
+  payer: BankFilePayer;
 }
 
 /** Stamp these rows as exported on the server, and get back the ones this file may pay. */
@@ -51,12 +53,12 @@ const NOT_VERIFIED: Partial<Record<PayoutVerification, string>> = {
 //   TRAILER,<count>,<total>
 // No title row, no quotes. Values never hold a comma, so nothing needs escaping.
 
-/** Who is paying. From the accounts sample. Change here if the account moves. */
-export const BANK_FILE_PAYER = {
-  orgId: "MCICAS01",
-  account: "0489015799",
-  name: "MCI CAREER SERVICES PTE LTD",
-};
+/** Who is paying. Saved in admin settings and edited in the bank file dialog. */
+export interface BankFilePayer {
+  orgId: string;
+  account: string;
+  name: string;
+}
 
 /** Batch 7 is "00007" in its own column. */
 export const batchId = (batch: number) => String(batch).padStart(5, "0");
@@ -170,10 +172,15 @@ export function bankFilePlan(rows: PayrollRow[]) {
 
 /** Download the file. Plain ASCII through `saveBlob`, NOT `downloadCsv`: that
  *  adds a byte-order mark for Excel, which the bank would read as part of "HEADER". */
-export function downloadBankFile(lines: BankFileLine[], valueDate: string, batch: number) {
+export function downloadBankFile(
+  lines: BankFileLine[],
+  valueDate: string,
+  batch: number,
+  payer: BankFilePayer,
+) {
   saveBlob(
     `bank-payroll-${batchId(batch)}-${valueDate}.csv`,
-    new Blob([bankFile(lines, valueDate, batch)], { type: "text/csv" }),
+    new Blob([bankFile(lines, valueDate, batch, payer)], { type: "text/csv" }),
   );
   rememberBankFileDownload(
     lines.length,
@@ -226,7 +233,13 @@ function rememberBankFileDownload(people: number, cents: number) {
 }
 
 /** The file itself. `valueDate` is 'YYYY-MM-DD', the day the money lands. */
-export function bankFile(lines: BankFileLine[], valueDate: string, batch: number, now = new Date()) {
+export function bankFile(
+  lines: BankFileLine[],
+  valueDate: string,
+  batch: number,
+  payer: BankFilePayer,
+  now = new Date(),
+) {
   const sg = (options: Intl.DateTimeFormatOptions) =>
     now.toLocaleString("en-GB", { timeZone: "Asia/Singapore", ...options });
   const created = sg({ day: "2-digit" }) + sg({ month: "2-digit" }) + sg({ year: "numeric" });
@@ -235,11 +248,11 @@ export function bankFile(lines: BankFileLine[], valueDate: string, batch: number
   const total = lines.reduce((sum, line) => sum + line.cents, 0);
 
   const rows = [
-    ["HEADER", created, BANK_FILE_PAYER.orgId, clean(BANK_FILE_PAYER.name)],
+    ["HEADER", created, payer.orgId, clean(payer.name)],
     ...lines.map((line) => [
       "PAYMENT",
       "GPP",
-      BANK_FILE_PAYER.account,
+      payer.account,
       "SGD",
       reference,
       "SGD",
