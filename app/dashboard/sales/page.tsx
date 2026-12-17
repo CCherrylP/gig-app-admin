@@ -197,7 +197,7 @@ export default function SalesPage() {
 
 /** Who earned one side, and how much. A dash when nobody did. */
 function Share({ share }: { share: { name: string; amountCents: number } | null }) {
-  if (!share) return <span className="text-muted-foreground">—</span>;
+  if (!share) return <span className="text-muted-foreground">-</span>;
 
   return (
     <>

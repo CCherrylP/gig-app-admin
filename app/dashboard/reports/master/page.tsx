@@ -57,7 +57,7 @@ const rowKey = (row: MasterReportRow) => `${row.gigId}:${row.candidateId}`;
 
 /** A money cell: blank as a dash, losses in red. */
 function Cash({ cents, strong }: { cents: number | null; strong?: boolean }) {
-  if (cents == null) return <span className="text-muted-foreground">—</span>;
+  if (cents == null) return <span className="text-muted-foreground">-</span>;
   return (
     <span className={cn("tabular-nums", strong && "font-bold", cents < 0 && "text-destructive")}>
       {money(cents)}
@@ -76,7 +76,7 @@ function Share({
   /** What to say when there is no name. */
   missing?: string;
 }) {
-  if (!name && cents == null) return <span className="text-muted-foreground">—</span>;
+  if (!name && cents == null) return <span className="text-muted-foreground">-</span>;
   return (
     <div className="flex flex-col">
       <span className={cn("truncate", !name && "text-[#8F4A00]")}>{name || missing}</span>
@@ -365,7 +365,7 @@ function MasterTable({
                 </td>
                 <td className={cn(TD, NUM, "tabular-nums")}>
                   {f.marginPercent == null ? (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">-</span>
                   ) : (
                     <span className={cn("font-semibold", f.marginPercent < 0 && "text-destructive")}>
                       {f.marginPercent}%
@@ -431,7 +431,7 @@ function MasterTable({
               <Cash cents={totals.netProfitCents} />
             </td>
             <td className={cn(TD, NUM, "tabular-nums")}>
-              {totals.marginPercent == null ? "—" : `${totals.marginPercent}%`}
+              {totals.marginPercent == null ? "-" : `${totals.marginPercent}%`}
             </td>
             <td className={TD}>
               <Cash cents={totals.bd1Cents} />
@@ -655,7 +655,7 @@ function EditDialog({
                       <span className="block text-xs text-muted-foreground">Net profit ÷ invoice</span>
                     </dt>
                     <dd className="font-bold tabular-nums">
-                      {preview.marginPercent == null ? "—" : `${preview.marginPercent}%`}
+                      {preview.marginPercent == null ? "-" : `${preview.marginPercent}%`}
                     </dd>
                   </div>
                   <PreviewLine

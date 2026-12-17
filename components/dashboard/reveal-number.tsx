@@ -18,7 +18,7 @@ export function RevealNumber({
   const [loading, setLoading] = useState(false);
 
   if (!value) {
-    return <span className="text-xs text-muted-foreground">—</span>;
+    return <span className="text-xs text-muted-foreground">-</span>;
   }
 
   /** Fetched once per mount, then toggled locally. */

@@ -160,7 +160,7 @@ export function InfoRow({
         <span className="text-xs uppercase tracking-wide text-muted-foreground">
           {label}
         </span>
-        <span className="truncate text-sm font-medium">{value ?? "—"}</span>
+        <span className="truncate text-sm font-medium">{value ?? "-"}</span>
       </div>
     </div>
   );

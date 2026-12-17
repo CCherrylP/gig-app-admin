@@ -289,18 +289,18 @@ export default function ShiftsPage() {
             openCount in lib/shifts. */}
         <StatCard
           label="Shifts listed"
-          count={data?.total ?? "—"}
+          count={data?.total ?? "-"}
           icon={Calendar03Icon}
         />
         <StatCard
           label="Seats still to fill"
-          count={data?.openCount ?? "—"}
+          count={data?.openCount ?? "-"}
           icon={UserMultiple02Icon}
           cls="text-amber-600 dark:text-amber-400"
         />
         <StatCard
           label="Shifts with bookings"
-          count={data?.bookedCount ?? "—"}
+          count={data?.bookedCount ?? "-"}
           icon={CheckmarkCircle02Icon}
           cls="text-emerald-600 dark:text-emerald-400"
         />
@@ -1017,12 +1017,12 @@ function EditShiftDialog({
               <Figure
                 icon={Clock01Icon}
                 label="On site"
-                value={valid ? shiftHours(onSite) : "—"}
+                value={valid ? shiftHours(onSite) : "-"}
               />
               <Figure
                 icon={Clock01Icon}
                 label="Paid hours"
-                value={valid ? shiftHours(paid) : "—"}
+                value={valid ? shiftHours(paid) : "-"}
                 was={
                   paid !== shift.paidMinutes ? shiftHours(shift.paidMinutes) : undefined
                 }
@@ -1030,7 +1030,7 @@ function EditShiftDialog({
               <Figure
                 icon={Coins01Icon}
                 label="A seat pays"
-                value={valid ? money(perSeat) : "—"}
+                value={valid ? money(perSeat) : "-"}
                 was={
                   perSeat !== seatWageCents(shift)
                     ? money(seatWageCents(shift))
@@ -1040,7 +1040,7 @@ function EditShiftDialog({
               <Figure
                 icon={UserMultiple02Icon}
                 label="Whole shift"
-                value={valid ? money(perSeat * form.headcount) : "—"}
+                value={valid ? money(perSeat * form.headcount) : "-"}
               />
             </div>
 

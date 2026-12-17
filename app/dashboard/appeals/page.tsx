@@ -503,7 +503,7 @@ function AppealRow({
 
       <td className="px-4 py-3">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate font-medium">{appeal.roleName ?? "—"}</span>
+          <span className="truncate font-medium">{appeal.roleName ?? "-"}</span>
           <span className="truncate text-xs text-muted-foreground">
             {appeal.companyName ?? appeal.gigTitle ?? "Listing deleted"}
           </span>

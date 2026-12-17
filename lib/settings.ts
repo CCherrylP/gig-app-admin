@@ -197,7 +197,7 @@ export const toMinutes = (hours: number) => Math.round(hours * 60);
 /** '44h', '7h 30m', 'No limit'. The one sentence this screen and the candidate
  *  directory both need, so they cannot describe the same number differently. */
 export function capLabel(minutes: number | null | undefined) {
-  if (minutes === null || minutes === undefined) return "—";
+  if (minutes === null || minutes === undefined) return "-";
   if (minutes === 0) return "No limit";
 
   const whole = Math.floor(minutes / 60);

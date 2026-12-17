@@ -328,7 +328,7 @@ function IdentityRow({
               </span>
             )}
             <span className="truncate text-xs text-muted-foreground">
-              Sent {record.submittedAt ? relative(record.submittedAt) : "—"}
+              Sent {record.submittedAt ? relative(record.submittedAt) : "-"}
             </span>
           </div>
         </div>
@@ -437,7 +437,7 @@ function CardSummary({ record, enabled }: { record: IdentityRecord; enabled: boo
 
   if (isLoading) return <span className="text-xs text-muted-foreground">Reading the NRIC…</span>;
   if (!card) {
-    if (record.hasFront === false) return <span className="text-xs text-muted-foreground">—</span>;
+    if (record.hasFront === false) return <span className="text-xs text-muted-foreground">-</span>;
     return (
       <span className="text-xs text-muted-foreground">
         {failed ? "Not read automatically. Check the photos manually." : "Open Review to read it."}
@@ -537,7 +537,7 @@ function Compare({
   return (
     <tr className="border-b last:border-0">
       <td className="py-2 pr-3 text-xs text-muted-foreground">{label}</td>
-      <td className="py-2 pr-3 text-sm">{profile ?? "—"}</td>
+      <td className="py-2 pr-3 text-sm">{profile ?? "-"}</td>
       <td className={cn("py-2 pr-3 text-sm", matches === false && "font-medium text-red-600 dark:text-red-400")}>
         {card ?? <span className="text-muted-foreground">Not read</span>}
       </td>
@@ -594,7 +594,7 @@ function ReviewBody({
       <DialogHeader>
         <DialogTitle>Check {record.name ?? "this candidate"}&apos;s ID</DialogTitle>
         <DialogDescription>
-          Sent {record.submittedAt ? relative(record.submittedAt) : "—"}. Match the selfie to the card photo,
+          Sent {record.submittedAt ? relative(record.submittedAt) : "-"}. Match the selfie to the card photo,
           then check the details below against their profile.
         </DialogDescription>
       </DialogHeader>

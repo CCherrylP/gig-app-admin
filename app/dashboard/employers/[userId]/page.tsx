@@ -676,9 +676,9 @@ function CoinsAndPayments({ employer }: { employer: EmployerReview }) {
                   <span className="font-medium text-foreground">
                     {preview}
                   </span>{" "}
-                  at {priceCents !== null ? money(priceCents) : "—"} a coin,
-                  including {gstCents !== null ? money(gstCents) : "—"} GST, due
-                  in {settings?.invoiceTermsDays ?? "—"} days. The coins expire a
+                  at {priceCents !== null ? money(priceCents) : "-"} a coin,
+                  including {gstCents !== null ? money(gstCents) : "-"} GST, due
+                  in {settings?.invoiceTermsDays ?? "-"} days. The coins expire a
                   year from the invoice date.{" "}
                 </>
               ) : null}
@@ -957,7 +957,7 @@ function ReadOnly({
             className="shrink-0 text-muted-foreground"
           />
         )}
-        <span className="truncate">{value ?? "—"}</span>
+        <span className="truncate">{value ?? "-"}</span>
       </span>
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>

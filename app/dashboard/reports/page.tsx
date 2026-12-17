@@ -65,7 +65,7 @@ function dayLabel(day: string) {
 }
 
 const percent = (part: number, whole: number) =>
-  whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
+  whole > 0 ? `${Math.round((part / whole) * 100)}%` : "-";
 
 // The kit's ramp: chart-3 deep indigo for the thing that happened, chart-1
 // pale for the gap around it. Named in a legend, never told apart by colour alone.
@@ -211,7 +211,7 @@ function Headline({ data, isLoading }: { data?: OverviewReport; isLoading: boole
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         label="Seats filled"
-        count={shifts?.fillRate == null ? "—" : `${shifts.fillRate}%`}
+        count={shifts?.fillRate == null ? "-" : `${shifts.fillRate}%`}
         icon={Calendar03Icon}
         hint={`${shifts?.filled ?? 0} of ${shifts?.seats ?? 0} seats booked`}
       />
