@@ -123,18 +123,18 @@ export default function ReputationPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Active blocks"
-          count={blocks.data?.activeCount ?? "—"}
+          count={blocks.data?.activeCount ?? "-"}
           icon={UserBlock01Icon}
           cls="text-amber-500"
         />
         <StatCard
           label="Candidates with a block"
-          count={blocks.data?.blockedCandidateCount ?? "—"}
+          count={blocks.data?.blockedCandidateCount ?? "-"}
           icon={UserBlock01Icon}
         />
         <StatCard
           label="Reviews awaiting the employer"
-          count={ratings.data?.pendingCount ?? "—"}
+          count={ratings.data?.pendingCount ?? "-"}
           icon={StarIcon}
         />
       </div>
@@ -324,7 +324,7 @@ function RatingRow({ row, tab }: { row: Rating; tab: Tab }) {
             {/* The shift, moved here from a column of its own: the role and the
                 day are what this review is about. */}
             <span className="truncate text-xs text-muted-foreground">
-              {row.roleName ?? "—"}
+              {row.roleName ?? "-"}
             </span>
             <span className="truncate text-xs text-muted-foreground">
               {row.shiftOnDate ? date(row.shiftOnDate) : "Listing deleted"}

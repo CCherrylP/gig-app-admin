@@ -142,7 +142,8 @@ export const MONEY_TABS: SectionTab[] = [
   // One line per person, the view you pay from: amounts, bank file, mark paid.
   { label: "Payroll", url: "/dashboard/payroll/sheet" },
   { label: "Payroll by shift", url: "/dashboard/payroll" },
-  { label: "Invoices", url: "/dashboard/invoices" },
+  // Lights up when a company sends payment proof.
+  { label: "Invoices", url: "/dashboard/invoices", countKey: "invoices" },
 ];
 
 // How the business is doing.

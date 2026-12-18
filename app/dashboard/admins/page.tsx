@@ -4,7 +4,13 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Delete02Icon, UserShield01Icon } from "@hugeicons/core-free-icons";
+import {
+  Add01Icon,
+  Delete02Icon,
+  LockPasswordIcon,
+  SmartPhone01Icon,
+  UserShield01Icon,
+} from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -26,7 +32,15 @@ import {
   TableSkeleton,
   initials,
 } from "@/components/dashboard/data-views";
-import { createAdmin, listAdmins, passwordProblem, removeAdmin, type AdminAccount } from "@/lib/admins";
+import {
+  createAdmin,
+  listAdmins,
+  passwordProblem,
+  removeAdmin,
+  resetAdminTwoFactor,
+  setAdminPassword,
+  type AdminAccount,
+} from "@/lib/admins";
 import { dateTime } from "@/lib/format";
 
 const KEY = ["admins"];
@@ -36,9 +50,21 @@ export default function AdminsPage() {
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AdminAccount | null>(null);
+  const [passwordFor, setPasswordFor] = useState<AdminAccount | null>(null);
+  const [twoFactorFor, setTwoFactorFor] = useState<AdminAccount | null>(null);
 
   const { data, isLoading, isError } = useQuery({ queryKey: KEY, queryFn: listAdmins });
   const admins = data?.admins ?? [];
+
+  const resetTwoFactor = useMutation({
+    mutationFn: (admin: AdminAccount) => resetAdminTwoFactor(admin.id),
+    onSuccess: (_, admin) => {
+      queryClient.invalidateQueries({ queryKey: KEY });
+      setTwoFactorFor(null);
+      toast.success(`Two-factor reset. ${admin.name ?? "They"} will scan a new QR code at their next sign-in.`);
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not reset two-factor."),
+  });
 
   const remove = useMutation({
     mutationFn: (admin: AdminAccount) => removeAdmin(admin.id),
@@ -73,7 +99,7 @@ export default function AdminsPage() {
           ) : (
             <TableShell
               headers={["Admin", "Two-factor", "Last sign-in", "Added", ""]}
-              widths={["w-[34%]", "w-[16%]", "w-[20%]", "w-[18%]", "w-[12%]"]}
+              widths={["w-[28%]", "w-[12%]", "w-[16%]", "w-[16%]", "w-[28%]"]}
               exportable={false}
             >
               {admins.map((admin) => (
@@ -103,10 +129,22 @@ export default function AdminsPage() {
                   <td className="px-4 py-3 text-xs tabular-nums">{dateTime(admin.createdAt)}</td>
                   <td className="px-4 py-3 text-right">
                     {!admin.isYou && (
-                      <Button variant="destructive" size="xs" onClick={() => setRemoving(admin)}>
-                        <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
-                        Remove
-                      </Button>
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        <Button variant="outline" size="xs" onClick={() => setPasswordFor(admin)}>
+                          <HugeiconsIcon icon={LockPasswordIcon} strokeWidth={2} />
+                          Set password
+                        </Button>
+                        {admin.hasTwoFactor && (
+                          <Button variant="outline" size="xs" onClick={() => setTwoFactorFor(admin)}>
+                            <HugeiconsIcon icon={SmartPhone01Icon} strokeWidth={2} />
+                            Reset two-factor
+                          </Button>
+                        )}
+                        <Button variant="destructive" size="xs" onClick={() => setRemoving(admin)}>
+                          <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+                          Remove
+                        </Button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -145,7 +183,124 @@ export default function AdminsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SetPasswordDialog admin={passwordFor} onClose={() => setPasswordFor(null)} />
+
+      <Dialog open={!!twoFactorFor} onOpenChange={(open) => !open && setTwoFactorFor(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset two-factor?</DialogTitle>
+            <DialogDescription>
+              Use this when {twoFactorFor?.name ?? "they"} lost or changed their phone. Their old authenticator stops
+              working, and they scan a new QR code at their next sign-in. This is recorded in the audit log.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setTwoFactorFor(null)}
+              disabled={resetTwoFactor.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={resetTwoFactor.isPending}
+              onClick={() => twoFactorFor && resetTwoFactor.mutate(twoFactorFor)}
+            >
+              {resetTwoFactor.isPending ? "Resetting…" : "Reset two-factor"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
+  );
+}
+
+/** Another admin types a temporary password and passes it on in person. */
+function SetPasswordDialog({ admin, onClose }: { admin: AdminAccount | null; onClose: () => void }) {
+  const [password, setPassword] = useState("");
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  const close = () => {
+    setPassword("");
+    setTried(false);
+    setError("");
+    setDone(false);
+    onClose();
+  };
+
+  const save = useMutation({
+    mutationFn: (userId: string) => setAdminPassword(userId, password),
+    onSuccess: () => {
+      setDone(true);
+      setPassword("");
+    },
+    onError: (cause: Error) => setError(cause.message || "Could not set the password. Try again."),
+  });
+
+  const problem = passwordProblem(password);
+  const name = admin?.name ?? "them";
+
+  const submit = () => {
+    setTried(true);
+    setError("");
+    if (problem || !admin) return;
+    save.mutate(admin.id);
+  };
+
+  return (
+    <Dialog open={!!admin} onOpenChange={(next) => !next && close()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{done ? "Password set" : `Set a temporary password for ${name}`}</DialogTitle>
+          <DialogDescription>
+            {done
+              ? `Give ${name} the new password in person or by direct message. Their old password no longer works.`
+              : "Use this when they forgot their password. This is recorded in the audit log."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!done && (
+          <DialogBody>
+            <Field
+              label="Temporary password"
+              problem={tried ? problem : null}
+              hint="At least 12 characters, with a letter and a number."
+            >
+              <Input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                autoComplete="off"
+                autoFocus
+              />
+            </Field>
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          </DialogBody>
+        )}
+
+        <DialogFooter>
+          {done ? (
+            <Button size="sm" onClick={close}>
+              Done
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" onClick={close} disabled={save.isPending}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={submit} disabled={save.isPending}>
+                {save.isPending ? "Saving…" : "Set password"}
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

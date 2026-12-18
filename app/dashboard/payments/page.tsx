@@ -144,18 +144,18 @@ function PaymentsQueue() {
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Awaiting confirmation"
-          count={data ? awaitingCount : "—"}
+          count={data ? awaitingCount : "-"}
           icon={ReceiptIcon}
           cls="text-amber-500"
         />
         <StatCard
           label="Unpaid invoices"
-          count={data ? unpaidCount : "—"}
+          count={data ? unpaidCount : "-"}
           icon={Invoice01Icon}
         />
         <StatCard
           label="Outstanding"
-          count={data ? money(outstandingCents) : "—"}
+          count={data ? money(outstandingCents) : "-"}
           icon={CheckmarkCircle02Icon}
         />
       </div>

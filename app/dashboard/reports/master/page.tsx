@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  assignTaShare,
   downloadMasterXlsx,
   figuresOf,
   getMasterReport,
@@ -56,7 +57,7 @@ const rowKey = (row: MasterReportRow) => `${row.gigId}:${row.candidateId}`;
 
 /** A money cell: blank as a dash, losses in red. */
 function Cash({ cents, strong }: { cents: number | null; strong?: boolean }) {
-  if (cents == null) return <span className="text-muted-foreground">—</span>;
+  if (cents == null) return <span className="text-muted-foreground">-</span>;
   return (
     <span className={cn("tabular-nums", strong && "font-bold", cents < 0 && "text-destructive")}>
       {money(cents)}
@@ -75,7 +76,7 @@ function Share({
   /** What to say when there is no name. */
   missing?: string;
 }) {
-  if (!name && cents == null) return <span className="text-muted-foreground">—</span>;
+  if (!name && cents == null) return <span className="text-muted-foreground">-</span>;
   return (
     <div className="flex flex-col">
       <span className={cn("truncate", !name && "text-[#8F4A00]")}>{name || missing}</span>
@@ -364,7 +365,7 @@ function MasterTable({
                 </td>
                 <td className={cn(TD, NUM, "tabular-nums")}>
                   {f.marginPercent == null ? (
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-muted-foreground">-</span>
                   ) : (
                     <span className={cn("font-semibold", f.marginPercent < 0 && "text-destructive")}>
                       {f.marginPercent}%
@@ -378,10 +379,18 @@ function MasterTable({
                   <Share name={f.bd2Name} cents={f.bd2Cents} />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={f.taPayrollName} cents={f.taPayrollCents} missing="No TA referral" />
+                  <Share
+                    name={f.taPayrollName}
+                    cents={f.taPayrollCents}
+                    missing={row.taSplit?.held ? "Held: pick a TA" : "No TA referral"}
+                  />
                 </td>
                 <td className={cn(TD, "max-w-44")}>
-                  <Share name={f.taHolderName} cents={f.taHolderCents} missing="No TA referral" />
+                  <Share
+                    name={f.taHolderName}
+                    cents={f.taHolderCents}
+                    missing={row.taSplit?.held ? "Held: pick a TA" : "No TA referral"}
+                  />
                 </td>
                 <td className={cn(TD, "text-right")}>
                   <Button size="sm" variant={missing ? "default" : "outline"} onClick={() => onEdit(row)}>
@@ -422,7 +431,7 @@ function MasterTable({
               <Cash cents={totals.netProfitCents} />
             </td>
             <td className={cn(TD, NUM, "tabular-nums")}>
-              {totals.marginPercent == null ? "—" : `${totals.marginPercent}%`}
+              {totals.marginPercent == null ? "-" : `${totals.marginPercent}%`}
             </td>
             <td className={TD}>
               <Cash cents={totals.bd1Cents} />
@@ -631,7 +640,7 @@ function EditDialog({
               </FormField>
             </div>
 
-            <TieTa row={row} />
+            {row.taSplit ? <AgencyTaSplit month={month} row={row} /> : <TieTa row={row} />}
 
             {preview && preview.invoiceCents != null ? (
               <div className="rounded-lg border bg-muted/40 p-4">
@@ -646,7 +655,7 @@ function EditDialog({
                       <span className="block text-xs text-muted-foreground">Net profit ÷ invoice</span>
                     </dt>
                     <dd className="font-bold tabular-nums">
-                      {preview.marginPercent == null ? "—" : `${preview.marginPercent}%`}
+                      {preview.marginPercent == null ? "-" : `${preview.marginPercent}%`}
                     </dd>
                   </div>
                   <PreviewLine
@@ -712,6 +721,82 @@ function PreviewLine({
       <dd className={cn("tabular-nums", strong && "font-bold")}>
         <Cash cents={cents} />
       </dd>
+    </div>
+  );
+}
+
+/** Agency TAs: those on the job's project share the TA share equally. With none on it,
+ *  the row is held and an admin picks from the worker's TAs. */
+function AgencyTaSplit({ month, row }: { month: string; row: MasterReportRow }) {
+  const queryClient = useQueryClient();
+  const split = row.taSplit!;
+  const [picked, setPicked] = useState<string[]>(split.assigned ? split.referralIds : []);
+  const [changing, setChanging] = useState(false);
+
+  const save = useMutation({
+    mutationFn: (ids: string[]) => assignTaShare(month, row, ids),
+    onSuccess: async () => {
+      setChanging(false);
+      await queryClient.invalidateQueries({ queryKey: ["reports", "master"] });
+      toast.success("TA share saved");
+    },
+    onError: (error: Error) => toast.error(error.message || "Could not save the TA share"),
+  });
+
+  const toggle = (id: string) =>
+    setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+
+  if (!split.held && !changing) {
+    return (
+      <FormNote>
+        <span className="font-semibold text-foreground">TA: {split.names.join(" / ")}</span>
+        {split.assigned ? ", picked by an admin." : ", on this job's project."}
+        {split.names.length > 1 && " They split the TA share equally."}{" "}
+        <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setChanging(true)}>
+          Change
+        </button>
+      </FormNote>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40">
+      <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+        {split.held ? "TA share held" : "Pick who gets the TA share"}
+      </p>
+      <p className="text-sm text-amber-900/80 dark:text-amber-200/80">
+        {split.held
+          ? "None of the TAs who referred this worker is on this job's project. Pick who gets it. "
+          : ""}
+        Everyone picked splits it equally.
+      </p>
+      <div className="flex flex-col gap-1.5">
+        {split.options.map((option) => (
+          <label key={option.referralId} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={picked.includes(option.referralId)}
+              onChange={() => toggle(option.referralId)}
+            />
+            {option.name}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" disabled={picked.length === 0 || save.isPending} onClick={() => save.mutate(picked)}>
+          {save.isPending ? "Saving…" : "Save TA"}
+        </Button>
+        {split.assigned && (
+          <Button size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate([])}>
+            Use the project rule
+          </Button>
+        )}
+        {changing && (
+          <Button size="sm" variant="ghost" onClick={() => setChanging(false)}>
+            Cancel
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export function coins(value: number) {
 const SGT = "Asia/Singapore";
 
 export function dateTime(iso: string | null | undefined) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   return new Date(iso).toLocaleString("en-SG", {
     timeZone: SGT,
     day: "2-digit",
@@ -31,7 +31,7 @@ export function dateTime(iso: string | null | undefined) {
 }
 
 export function date(iso: string | null | undefined) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   // A plain 'YYYY-MM-DD' is a calendar day, not an instant — parsed as UTC it
   // would slide a day backwards in any zone west of London, so it is read
   // rather than converted.
@@ -47,9 +47,9 @@ export function date(iso: string | null | undefined) {
 /** "3 days ago" — how long somebody has been waiting, which is the number that
  *  matters in a queue worked oldest-first. */
 export function relative(iso: string | null | undefined) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "—";
+  if (Number.isNaN(then)) return "-";
 
   const minutes = Math.round((then - Date.now()) / 60_000);
   const rtf = new Intl.RelativeTimeFormat("en-SG", { numeric: "auto" });

@@ -34,6 +34,19 @@ export function removeAdmin(userId: string) {
   return fetchWithAuth<{ removed: true }>(`/admin/admins/${userId}`, { method: "DELETE" });
 }
 
+/** Set a temporary password for another admin. Recorded in the audit log. */
+export function setAdminPassword(userId: string, password: string) {
+  return fetchWithAuth<{ updated: true }>(`/admin/admins/${userId}/password`, {
+    method: "PUT",
+    body: JSON.stringify({ password }),
+  });
+}
+
+/** Remove another admin's authenticator so they scan a new QR code. Recorded in the audit log. */
+export function resetAdminTwoFactor(userId: string) {
+  return fetchWithAuth<{ reset: true }>(`/admin/admins/${userId}/two-factor`, { method: "DELETE" });
+}
+
 /** The API's password rule, so the form can say it before sending. */
 export function passwordProblem(password: string): string | null {
   if (password.length < 12) return "Use at least 12 characters.";

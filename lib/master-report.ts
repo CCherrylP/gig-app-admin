@@ -26,8 +26,10 @@ export interface MasterReportRow {
   companyName: string;
   suggestedProject: string;
   suggestedEmployee: string;
-  /** The TA who referred this worker, from the referrals list. */
+  /** The TA who referred this worker. Agency TAs on the job's project, joined with " / " when they split it. */
   suggestedTaHolder: string | null;
+  /** Agency TAs only: who shares the TA share. Missing on rows with no agency TA. */
+  taSplit?: TaSplit;
   /** The BD who brought in the company, from the referrals list. */
   suggestedBd1: string | null;
   /** e.g. ['09:00–18:00']. */
@@ -43,6 +45,26 @@ export interface MasterReportRow {
 export interface MasterReport {
   month: string;
   rows: MasterReportRow[];
+}
+
+/** Agency TAs who share one row's TA share equally. */
+export interface TaSplit {
+  names: string[];
+  /** None of the worker's TAs is on the job's project, so an admin picks. */
+  held: boolean;
+  /** An admin picked them. */
+  assigned: boolean;
+  /** Every agency TA who referred the worker. */
+  options: { referralId: string; name: string }[];
+  referralIds: string[];
+}
+
+/** Picks who shares a row's TA share. An empty list goes back to the project rule. */
+export function assignTaShare(month: string, row: MasterReportRow, referralIds: string[]) {
+  return fetchWithAuth<TaSplit>(`/admin/reports/master/${month}/${row.gigId}/${row.candidateId}/ta`, {
+    method: "PUT",
+    body: JSON.stringify({ referralIds }),
+  });
 }
 
 export function getMasterReport(month: string) {

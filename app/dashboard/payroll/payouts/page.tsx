@@ -272,7 +272,7 @@ export default function PayoutChecksPage() {
                           {account.candidateName ?? "Unnamed"}
                         </span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {account.candidateEmail ?? "—"}
+                          {account.candidateEmail ?? "-"}
                         </span>
                       </div>
                     </div>
@@ -307,7 +307,7 @@ export default function PayoutChecksPage() {
                   ) : (
                   <td className="px-4 py-3">
                     <div className="truncate font-mono text-xs text-muted-foreground select-all">
-                      {account.candidatePhone ?? "—"}
+                      {account.candidatePhone ?? "-"}
                     </div>
                     {account.candidatePhone && account.samePhone === false && (
                         // Not an error — paying into a family member's PayNow is
@@ -505,9 +505,8 @@ export default function PayoutChecksPage() {
       <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
         <HugeiconsIcon icon={Alert02Icon} strokeWidth={2} className="mt-0.5 size-4 shrink-0" />
         <span>
-          This does not hold anyone&rsquo;s pay. An unchecked number can still be paid manually,
-          and Payroll shows its status. Only checked bank accounts go into the bank file, so
-          check numbers here to keep that file complete.
+          Check numbers here before payday. Payroll can only mark a shift paid once its number
+          is checked, and only checked bank accounts go into the bank file.
         </span>
       </div>
     </div>

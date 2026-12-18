@@ -79,6 +79,8 @@ export interface PayrollRow {
   /** When this row first went into a bank file, and who downloaded it. Missing on an older API. */
   bankExportedAt?: string | null;
   bankExportedByName?: string | null;
+  /** The batch number of the latest bank file this payout was in. */
+  bankBatch?: number | null;
 }
 
 /** Counts are shifts only. Cents include referral bonuses. */
@@ -128,9 +130,13 @@ export function markedPaidMessage(result: MarkPaidResponse) {
   const skipped = result.unverified ?? 0;
   const done = `Marked ${result.marked} as paid.`;
   return skipped > 0
-    ? `${done} ${skipped} skipped: bank details not verified yet. Verify them, then mark paid.`
+    ? `${done} ${skipped} skipped because their payout details are not checked yet.`
     : done;
 }
+
+/** Whether Mark paid can record this row. The API only marks a shift paid once the payout details are checked. */
+export const canMarkPaid = (row: PayrollRow) =>
+  row.status === "ready" && (row.kind === "referral" || row.payoutVerification === "verified");
 
 /** A period somebody picked, 'YYYY-MM-DD', INCLUSIVE at both ends — which is
  *  what a date picker means and what the API takes. */
@@ -236,10 +242,14 @@ export interface FeeBreakdown {
 export interface AllTimeMoney {
   /** Every paid invoice. */
   paidCents: number;
+  /** Referrals on the shifts counted in earned fees. */
   referralCents: number;
   /** Earned fees minus referrals. */
   revenueCents: number;
+  /** Paid minutes on the shifts counted in earned fees. */
   minutesWorked: number;
+  /** Minutes on jobs with no fee held, left out above. Missing on an older API. */
+  minutesUncharged?: number;
   fees: FeeBreakdown;
 }
 
@@ -378,7 +388,7 @@ export function monthLabel(month: string) {
 /** '8h 30m' from minutes. Matches formatHours in lib/attendance, which is the
  *  same shape the API writes into the sentence a candidate reads. */
 export function hours(minutes: number | null) {
-  if (minutes === null) return "—";
+  if (minutes === null) return "-";
   const h = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (h === 0) return `${rest}m`;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { MoneyTabs } from "@/components/dashboard/section-tabs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ import {
 import { filterSelectClass } from "@/components/dashboard/form";
 import { cn } from "@/lib/utils";
 import {
+  canMarkPaid,
   currentMonth,
   downloadPayrollXlsx,
   hours,
@@ -57,6 +59,7 @@ import {
 import { date, money } from "@/lib/format";
 import { payoutProof } from "@/lib/payouts";
 import { BankFileButton } from "@/components/dashboard/bank-file-button";
+import { batchId } from "@/lib/bank-file";
 import { RevealNumber } from "@/components/dashboard/reveal-number";
 
 // Who we owe money to, and whether it has gone out.
@@ -118,11 +121,13 @@ export default function PayrollPage() {
     [rows, tab],
   );
 
-  // Only `ready` rows can be ticked. An estimate is not something anybody
-  // transferred, and a paid one is already done.
-  const selectable = useMemo(
-    () => shown.filter((row) => row.status === "ready"),
-    [shown],
+  // Only `ready` rows with checked payout details can be ticked (see canMarkPaid).
+  const selectable = useMemo(() => shown.filter(canMarkPaid), [shown]);
+
+  // Ready shifts the API will not mark paid until someone checks the details.
+  const unchecked = useMemo(
+    () => rows.filter((row) => row.status === "ready" && !canMarkPaid(row)).length,
+    [rows],
   );
 
   const chosen = useMemo(
@@ -331,6 +336,17 @@ export default function PayrollPage() {
               </Button>
             )}
           </div>
+
+          {unchecked > 0 && tab !== "paid" && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {unchecked} ready {unchecked === 1 ? "shift" : "shifts"} can&rsquo;t be marked paid
+              yet because the payout details are not checked.{" "}
+              <Link href="/dashboard/payroll/payouts" className="underline underline-offset-2">
+                Check them in Payment methods
+              </Link>
+              .
+            </p>
+          )}
         </CardHeader>
 
         <CardContent className="p-0">
@@ -530,7 +546,12 @@ function Row({
             aria-label={`Select ${row.candidateName ?? "this shift"}`}
             checked={checked}
             onChange={onToggle}
-            disabled={row.status !== "ready"}
+            disabled={!canMarkPaid(row)}
+            title={
+              row.status === "ready" && !canMarkPaid(row)
+                ? "Check the payout details before marking this paid."
+                : undefined
+            }
             className="size-4 accent-primary disabled:opacity-30"
           />
         </div>
@@ -548,7 +569,7 @@ function Row({
               {row.candidateName ?? "Unnamed"}
             </span>
             <span className="truncate text-xs text-muted-foreground">
-              {row.candidatePhone ?? "—"}
+              {row.candidatePhone ?? "-"}
             </span>
           </div>
         </div>
@@ -625,6 +646,9 @@ function Row({
           label={STATUS_LABEL[row.status]}
           styles={STATUS_STYLES}
         />
+        {row.bankBatch != null && (
+          <div className="mt-1 text-xs text-muted-foreground">Batch {batchId(row.bankBatch)}</div>
+        )}
       </td>
     </tr>
   );

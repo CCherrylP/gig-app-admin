@@ -43,6 +43,14 @@ const ACTION_LABELS: Record<string, string> = {
   "payroll.workbook": "Downloaded payroll sheet",
   "payroll.bank_export": "Exported bank file",
   "attendance.photo": "Opened attendance photo",
+  "attendance.approve": "Approved selfie",
+  "attendance.reject": "Rejected selfie",
+  "post.remove": "Removed reported post",
+  "post.keep": "Kept reported post",
+  "comment.remove": "Removed reported comment",
+  "comment.keep": "Kept reported comment",
+  "support.status": "Changed support status",
+  "employer.details": "Edited employer details",
   "candidate.delete": "Deleted candidate",
   "employer.approve": "Approved employer",
   "employer.reject": "Rejected employer",
@@ -50,6 +58,8 @@ const ACTION_LABELS: Record<string, string> = {
   "employer.delete_unfinished": "Deleted unfinished employer",
   "admin.create": "Added admin",
   "admin.remove": "Removed admin",
+  "admin.password": "Set temporary password for admin",
+  "admin.two_factor_reset": "Reset admin two-factor",
   "logins.list": "Viewed sign-ins",
 };
 

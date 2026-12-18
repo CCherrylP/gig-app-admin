@@ -225,9 +225,13 @@ function AllTime({ data }: { data: AllTimeMoney }) {
           count={money(data.revenueCents)}
           icon={Coins01Icon}
           cls="text-primary"
-          hint={`$2 an hour × ${hoursLabel(data.minutesWorked)} worked${
+          hint={`${money(data.fees.earnedCents)} in fees for ${hoursLabel(data.minutesWorked)} worked${
             data.referralCents > 0 ? `, minus ${money(data.referralCents)} in referrals` : ""
-          }.`}
+          }.${
+            (data.minutesUncharged ?? 0) > 0
+              ? ` Leaves out ${hoursLabel(data.minutesUncharged ?? 0)} on jobs with no fee held.`
+              : ""
+          }`}
         />
       </div>
 
@@ -241,7 +245,7 @@ const FEE_PARTS = [
   {
     key: "earnedCents",
     label: "Earned",
-    note: "$2 an hour for hours worked. This is our revenue.",
+    note: "The hourly fee for hours worked, before referrals.",
     colour: "bg-emerald-500",
   },
   {
@@ -387,7 +391,7 @@ function CompanyRow({ row }: { row: CompanyMoney }) {
       </td>
 
       <td className="px-4 py-3 text-right font-medium tabular-nums text-muted-foreground">
-        {row.cancelledCents > 0 ? money(row.cancelledCents) : "—"}
+        {row.cancelledCents > 0 ? money(row.cancelledCents) : "-"}
       </td>
 
       <td className="px-4 py-3 text-right font-medium tabular-nums">

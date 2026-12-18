@@ -202,7 +202,7 @@ export const wagesFor = (minutes: number, payPerHourCents: number) =>
 /** 'HH:MM' out of an SGT ISO string, for putting an actual time next to a
  *  scheduled one. Both then read as wall clocks, which is the comparison. */
 export function clockOf(iso: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "-";
   return new Date(iso).toLocaleTimeString("en-SG", {
     timeZone: "Asia/Singapore",
     hour: "2-digit",

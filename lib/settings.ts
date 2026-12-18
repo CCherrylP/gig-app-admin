@@ -47,6 +47,11 @@ export interface PlatformSettings {
   /** Days an invoiced top-up has to be settled in. */
   invoiceTermsDays: number;
 
+  /** Free top-up on Post job: on/off, the balance it tops up under, and how many coins it adds. */
+  freeTopUpOn: boolean;
+  freeTopUpBelowCoins: number;
+  freeTopUpCoins: number;
+
   /** HOW MUCH ONE PERSON MAY WORK, in MINUTES — one calendar day, and one week
    *  Monday to Sunday. 720 and 2640 out of the box: 12 hours and 44.
    *
@@ -85,6 +90,11 @@ export interface PlatformSettings {
   /** e.g. https://adhoc.sg. Links are `${base}/r/${code}`. Null shares the code only. */
   referralLinkBase: string | null;
 
+  /** Who pays in the bank file: org ID, account (digits only), company name. */
+  bankPayerOrgId: string;
+  bankPayerAccount: string;
+  bankPayerName: string;
+
   updatedAt: string;
   updatedById: string | null;
 }
@@ -97,6 +107,9 @@ export type PlatformSettingsPatch = Partial<
     | "agencyFeeCents"
     | "urgentFeeCents"
     | "invoiceTermsDays"
+    | "freeTopUpOn"
+    | "freeTopUpBelowCoins"
+    | "freeTopUpCoins"
     | "maxDailyMinutes"
     | "maxWeeklyMinutes"
     // THE WHOLE MAP when it is sent, never a patch of it: what goes up is what
@@ -113,6 +126,9 @@ export type PlatformSettingsPatch = Partial<
     | "referralActiveDays"
     // Null clears it.
     | "referralLinkBase"
+    | "bankPayerOrgId"
+    | "bankPayerAccount"
+    | "bankPayerName"
   >
 >;
 
@@ -141,6 +157,8 @@ export const BOUNDS = {
   agencyFeeCents: { min: 0, max: 5000 },
   urgentFeeCents: { min: 0, max: 5000 },
   invoiceTermsDays: { min: 1, max: 90 },
+  freeTopUpBelowCoins: { min: 0, max: 10_000_000 },
+  freeTopUpCoins: { min: 1000, max: 10_000_000 },
   // Minutes. Zero is allowed as "no cap" and is why the floor is not 60 —
   // between 1 and 59 is refused by the API, because a cap shorter than any real
   // shift would refuse every booking on the platform and read as an outage.
@@ -179,7 +197,7 @@ export const toMinutes = (hours: number) => Math.round(hours * 60);
 /** '44h', '7h 30m', 'No limit'. The one sentence this screen and the candidate
  *  directory both need, so they cannot describe the same number differently. */
 export function capLabel(minutes: number | null | undefined) {
-  if (minutes === null || minutes === undefined) return "—";
+  if (minutes === null || minutes === undefined) return "-";
   if (minutes === 0) return "No limit";
 
   const whole = Math.floor(minutes / 60);

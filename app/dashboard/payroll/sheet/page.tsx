@@ -51,6 +51,7 @@ import {
   hours,
   listPayroll,
   listPayrollForExport,
+  canMarkPaid,
   markPayrollPaid,
   markedPaidMessage,
   monthLabel,
@@ -157,9 +158,7 @@ export default function PayoutSheetPage() {
   const markPaid = useMutation({
     mutationFn: (person: CandidateSheet) =>
       markPayrollPaid(
-        person.shifts
-          .filter((shift) => shift.status === "ready")
-          .map((shift) => shift.applicationId),
+        person.shifts.filter(canMarkPaid).map((shift) => shift.applicationId),
         range.from.slice(0, 7),
       ),
     onSuccess: (result) => {
@@ -450,8 +449,9 @@ export default function PayoutSheetPage() {
             <DialogTitle>Mark {confirming?.name ?? "this candidate"} paid?</DialogTitle>
             <DialogDescription>
               {(() => {
-                const count = confirming?.shifts.filter((shift) => shift.status === "ready").length ?? 0;
-                return `${count} ${count === 1 ? "shift" : "shifts"}, ${money(confirming?.readyCents ?? 0)} in total. Only do this after the bank transfer has been sent.`;
+                const rows = confirming?.shifts.filter(canMarkPaid) ?? [];
+                const cents = rows.reduce((sum, shift) => sum + (shift.amountCents ?? 0), 0);
+                return `${rows.length} ${rows.length === 1 ? "shift" : "shifts"}, ${money(cents)} in total. Only do this after the bank transfer has been sent.`;
               })()}
             </DialogDescription>
           </DialogHeader>
@@ -490,6 +490,7 @@ function PersonRows({
   isPending: boolean;
 }) {
   const readyShifts = person.shifts.filter((shift) => shift.status === "ready");
+  const markable = readyShifts.filter(canMarkPaid);
   const shiftCount = shiftCountOf(person.shifts);
   const referral = referralCentsOf(person);
 
@@ -558,7 +559,7 @@ function PersonRows({
           {person.awaitingCents > 0 ? (
             <span className="text-amber-600">{money(person.awaitingCents)}</span>
           ) : (
-            <span className="text-muted-foreground">—</span>
+            <span className="text-muted-foreground">-</span>
           )}
         </td>
 
@@ -567,7 +568,10 @@ function PersonRows({
             the thing that says "this opens" has to open it. */}
         <td className="px-4 py-3">
           <div className="flex flex-wrap items-center justify-end gap-1.5">
-            {readyShifts.length > 0 && person.payout && (
+            {readyShifts.length > markable.length && person.payout && (
+              <span className="text-xs font-medium text-amber-600">Details not checked</span>
+            )}
+            {markable.length > 0 && person.payout && (
               <Button
                 size="xs"
                 disabled={isPending}
@@ -643,7 +647,7 @@ function PersonRows({
 
             <td className="px-4 py-2 text-right text-xs tabular-nums">
               {shift.status === "awaiting_signoff" ? (
-                <span className="text-muted-foreground">—</span>
+                <span className="text-muted-foreground">-</span>
               ) : (
                 <span className={shift.status === "paid" ? "text-sky-600" : ""}>
                   {money(shift.amountCents ?? 0)}
@@ -658,7 +662,7 @@ function PersonRows({
                   {money(shift.amountCents ?? 0)}
                 </span>
               ) : (
-                <span className="text-muted-foreground">—</span>
+                <span className="text-muted-foreground">-</span>
               )}
             </td>
 
