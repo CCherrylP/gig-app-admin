@@ -50,6 +50,8 @@ const ACTION_LABELS: Record<string, string> = {
   "employer.delete_unfinished": "Deleted unfinished employer",
   "admin.create": "Added admin",
   "admin.remove": "Removed admin",
+  "admin.password": "Set temporary password for admin",
+  "admin.two_factor_reset": "Reset admin two-factor",
   "logins.list": "Viewed sign-ins",
 };
 
