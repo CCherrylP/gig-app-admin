@@ -679,7 +679,7 @@ function CoinsAndPayments({ employer }: { employer: EmployerReview }) {
                   at {priceCents !== null ? money(priceCents) : "-"} a coin,
                   including {gstCents !== null ? money(gstCents) : "-"} GST, due
                   in {settings?.invoiceTermsDays ?? "-"} days. The coins expire a
-                  year from the invoice date.{" "}
+                  year after the payment is confirmed.{" "}
                 </>
               ) : null}
               Raises an invoice for {employer.companyName} and emails it. No
