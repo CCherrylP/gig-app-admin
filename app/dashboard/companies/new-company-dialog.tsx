@@ -142,7 +142,9 @@ export function NewCompanyDialog({ onClose }: { onClose: () => void }) {
       setLookupNote(
         error instanceof ApiError && error.status === 404
           ? "This UEN isn't in our copy of the register. You can still add it. Type the company name."
-          : error.message || "Could not check that UEN. Try again.",
+          : error instanceof ApiError && error.code === "COMPANY_EXISTS"
+            ? "This company is already on adhoc. Use its Team button to add people."
+            : error.message || "Could not check that UEN. Try again.",
       );
     },
   });
