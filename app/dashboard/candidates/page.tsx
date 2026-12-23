@@ -680,8 +680,7 @@ function CandidateRow({
             {ratingLabel(candidate.rating)}
           </span>
           <span className="truncate tabular-nums text-muted-foreground">
-            {candidate.shiftsDone} shift
-            {candidate.shiftsDone === 1 ? "" : "s"} done
+            {`${candidate.shiftsDone} shift${candidate.shiftsDone === 1 ? "" : "s"} done`}
           </span>
           <span className="truncate tabular-nums text-muted-foreground">
             {candidate.turnUpRate == null

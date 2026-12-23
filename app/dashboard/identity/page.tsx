@@ -174,7 +174,7 @@ function IdentityQueue({ candidate, special }: { candidate: string; special: boo
       <ReviewTabs />
       <PageHeader
         title="ID checks"
-        description="Candidates send the front and back of their NRIC and a selfie. Check the face matches. They can apply for shifts once approved."
+        description="Candidates send the front and back of their NRIC and a selfie. Check the face matches, then approve or reject."
       >
         {!candidate && (
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

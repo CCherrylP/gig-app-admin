@@ -209,6 +209,17 @@ export default function ShiftsPage() {
 
   const listed = day ? (byDay.get(day) ?? []) : shifts;
 
+  // With a search typed, the cards count the matching shifts, the same way the API counts the month.
+  const searching = search.trim() !== "";
+  const todayIso = today();
+  const stats = searching
+    ? {
+        total: shifts.length,
+        open: shifts.filter((shift) => shift.filled < shift.headcount && shift.onDate >= todayIso).length,
+        booked: shifts.filter((shift) => shift.filled > 0).length,
+      }
+    : { total: data?.total, open: data?.openCount, booked: data?.bookedCount };
+
   const save = useMutation({
     mutationFn: ({ id, edit }: { id: string; edit: ShiftEdit }) =>
       updateShift(id, edit),
@@ -289,18 +300,18 @@ export default function ShiftsPage() {
             openCount in lib/shifts. */}
         <StatCard
           label="Shifts listed"
-          count={data?.total ?? "-"}
+          count={stats.total ?? "-"}
           icon={Calendar03Icon}
         />
         <StatCard
           label="Seats still to fill"
-          count={data?.openCount ?? "-"}
+          count={stats.open ?? "-"}
           icon={UserMultiple02Icon}
           cls="text-amber-600 dark:text-amber-400"
         />
         <StatCard
           label="Shifts with bookings"
-          count={data?.bookedCount ?? "-"}
+          count={stats.booked ?? "-"}
           icon={CheckmarkCircle02Icon}
           cls="text-emerald-600 dark:text-emerald-400"
         />

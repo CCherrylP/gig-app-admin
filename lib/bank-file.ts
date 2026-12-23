@@ -1,4 +1,5 @@
 import { fetchWithAuth } from "./api";
+import { getAccessToken } from "./auth";
 import {
   addDays,
   byCandidate,
@@ -165,18 +166,26 @@ export function bankFilePlan(rows: PayrollRow[]) {
   return { lines, skipped };
 }
 
-/** Download the file. Plain ASCII through `saveBlob`, NOT `downloadCsv`: that
- *  adds a byte-order mark for Excel, which the bank would read as part of "HEADER". */
-export function downloadBankFile(
+/** Download the file as Excel, built by the API with every cell as text,
+ *  so account numbers never turn into "4E+11" and keep every digit. */
+export async function downloadBankFile(
   lines: BankFileLine[],
   valueDate: string,
   batch: number,
   payer: BankFilePayer,
 ) {
-  saveBlob(
-    `bank-payroll-${batchId(batch)}-${valueDate}.csv`,
-    new Blob([bankFile(lines, valueDate, batch, payer)], { type: "text/csv" }),
-  );
+  const name = `bank-payroll-${batchId(batch)}-${valueDate}`;
+  const token = await getAccessToken();
+  if (!token) throw new Error("Session ended");
+
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports/payroll/bank-file.xlsx`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ rows: bankFileRows(lines, valueDate, batch, payer), name }),
+  });
+  if (!res.ok) throw new Error("Could not build the bank file. Try again.");
+
+  saveBlob(`${name}.xlsx`, await res.blob());
   rememberBankFileDownload(
     lines.length,
     lines.reduce((sum, line) => sum + line.cents, 0),
@@ -233,7 +242,7 @@ function rememberBankFileDownload(people: number, cents: number) {
   }
 }
 
-/** The file itself. `valueDate` is 'YYYY-MM-DD', the day the money lands. */
+/** The file as CSV text. `valueDate` is 'YYYY-MM-DD', the day the money lands. */
 export function bankFile(
   lines: BankFileLine[],
   valueDate: string,
@@ -241,6 +250,17 @@ export function bankFile(
   payer: BankFilePayer,
   now = new Date(),
 ) {
+  return bankFileRows(lines, valueDate, batch, payer, now).map((row) => row.join(",")).join("\r\n") + "\r\n";
+}
+
+/** The file's rows and cells, the same for the CSV and the Excel file. */
+export function bankFileRows(
+  lines: BankFileLine[],
+  valueDate: string,
+  batch: number,
+  payer: BankFilePayer,
+  now = new Date(),
+): string[][] {
   const sg = (options: Intl.DateTimeFormatOptions) =>
     now.toLocaleString("en-GB", { timeZone: "Asia/Singapore", ...options });
   const created = sg({ day: "2-digit" }) + sg({ month: "2-digit" }) + sg({ year: "numeric" });
@@ -269,7 +289,7 @@ export function bankFile(
     ["TRAILER", String(lines.length), dollars(total)],
   ];
 
-  return rows.map((row) => row.join(",")).join("\r\n") + "\r\n";
+  return rows;
 }
 
 /** 17550 -> "175.50". Whole cents, so no float rounding. */

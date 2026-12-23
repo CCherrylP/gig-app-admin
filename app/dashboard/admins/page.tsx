@@ -42,6 +42,7 @@ import {
   type AdminAccount,
 } from "@/lib/admins";
 import { dateTime } from "@/lib/format";
+import { MFA_ON } from "@/lib/mfa";
 
 const KEY = ["admins"];
 
@@ -80,7 +81,11 @@ export default function AdminsPage() {
     <div className="flex flex-col gap-6 p-6">
       <PageHeader
         title="Admins"
-        description="People who can sign in to this dashboard. Each one sets up an authenticator app on their first sign-in."
+        description={
+          MFA_ON
+            ? "People who can sign in to this dashboard. Each one sets up an authenticator app on their first sign-in."
+            : "People who can sign in to this dashboard. Two-factor sign-in is off for now."
+        }
       >
         <Button size="sm" onClick={() => setAdding(true)}>
           <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
@@ -372,10 +377,12 @@ function AddAdminDialog({
             <p>
               Login: <span className="font-medium">{done.email}</span>
             </p>
-            <p className="text-muted-foreground">
-              On their first sign-in they scan a QR code with an authenticator app, such as Google
-              Authenticator or Microsoft Authenticator.
-            </p>
+            {MFA_ON && (
+              <p className="text-muted-foreground">
+                On their first sign-in they scan a QR code with an authenticator app, such as Google
+                Authenticator or Microsoft Authenticator.
+              </p>
+            )}
           </DialogBody>
         ) : (
           <DialogBody>
