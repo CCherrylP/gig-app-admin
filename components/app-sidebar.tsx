@@ -25,6 +25,7 @@ import {
   BuildingIcon,
   Settings02Icon,
   Wallet01Icon,
+  HelpCircleIcon,
 } from "@hugeicons/core-free-icons";
 import Logo from "./common/Logo";
 import { useAdminCounts } from "@/hooks/use-admin-counts";
@@ -129,6 +130,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Shifts",
       url: "/dashboard/shifts",
       icon: <HugeiconsIcon icon={Calendar03Icon} strokeWidth={2} />,
+    },
+    // Public questions on job pages. Nothing waits on staff, so no badge.
+    {
+      title: "Job questions",
+      url: "/dashboard/questions",
+      icon: <HugeiconsIcon icon={HelpCircleIcon} strokeWidth={2} />,
     },
     {
       title: "Companies",

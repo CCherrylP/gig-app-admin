@@ -82,6 +82,7 @@ const BY_PATH: [string, SectionLook][] = (
     ["/dashboard/payroll/payouts", LOOKS.payouts],
     ["/dashboard/payroll", LOOKS.payroll],
     ["/dashboard/post-reports", LOOKS.postReports],
+    ["/dashboard/questions", LOOKS.postReports],
     ["/dashboard/inbox", LOOKS.support],
     ["/dashboard/candidates", LOOKS.candidates],
     ["/dashboard/reputation", LOOKS.reputation],
