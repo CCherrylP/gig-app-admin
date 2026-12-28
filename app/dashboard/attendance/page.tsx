@@ -743,7 +743,9 @@ function AttendanceRow({
               ? "Supervisor code"
               : record.checkInMethod === "selfie"
                 ? "Selfie"
-                : "No method"}
+                : record.checkInMethod === "manual"
+                  ? "Marked by employer"
+                  : "No method"}
           </span>
 
           {record.checkInDistance !== null && (
@@ -847,7 +849,7 @@ function AttendanceRow({
           )}
           {record.approvedAt && record.earnedCents !== null && (
             <span className="text-xs font-medium tabular-nums text-green-700 dark:text-green-400">
-              {money(record.earnedCents)} paid
+              {money(record.earnedCents)} to pay
             </span>
           )}
           {/* Said rather than left blank. An empty Actions cell reads as a row

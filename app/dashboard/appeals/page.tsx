@@ -15,6 +15,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,7 @@ import {
   decideAppeal,
   groundLabel,
   listAppeals,
+  markAppealWorked,
   type AppealFilter,
   type AppealReview,
 } from "@/lib/appeals";
@@ -134,6 +136,23 @@ export default function AppealsPage() {
     onError: (error: Error) => {
       toast.error(error.message || "Could not record that decision");
       setDecision(null);
+      queryClient.invalidateQueries({ queryKey: ["appeals"] });
+    },
+  });
+
+  const [worked, setWorked] = useState<AppealReview | null>(null);
+  const workedMutation = useMutation({
+    mutationFn: ({ appeal, checkInAt, clockOutAt }: { appeal: AppealReview; checkInAt: string; clockOutAt: string }) =>
+      markAppealWorked(appeal.withdrawalId, checkInAt, clockOutAt),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["appeals"] });
+      queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      setWorked(null);
+      toast.success("No-show removed and the shift is paid");
+    },
+    // Kept open on error, so the times are not lost (for example after the employer tops up).
+    onError: (error: Error) => {
+      toast.error(error.message || "Could not save that");
       queryClient.invalidateQueries({ queryKey: ["appeals"] });
     },
   });
@@ -372,6 +391,7 @@ export default function AppealsPage() {
                   key={appeal.withdrawalId}
                   appeal={appeal}
                   onDecide={(outcome) => setDecision({ appeal, outcome })}
+                  onWorked={() => setWorked(appeal)}
                   onOpen={(index) => openEvidence(appeal.withdrawalId, index)}
                 />
               ))}
@@ -388,6 +408,17 @@ export default function AppealsPage() {
         }}
         onConfirm={() => decision && mutation.mutate(decision)}
         isPending={mutation.isPending}
+      />
+
+      <WorkedDialog
+        appeal={worked}
+        onOpenChange={(open) => {
+          if (!open) setWorked(null);
+        }}
+        onConfirm={(checkInAt, clockOutAt) =>
+          worked && workedMutation.mutate({ appeal: worked, checkInAt, clockOutAt })
+        }
+        isPending={workedMutation.isPending}
       />
 
       <AccountDecisionDialog
@@ -408,9 +439,12 @@ function AppealRow({
   appeal,
   onDecide,
   onOpen,
+  onWorked,
 }: {
   appeal: AppealReview;
   onDecide: (outcome: "waived" | "upheld") => void;
+  /** No-shows only: opens the "They did work" times dialog. */
+  onWorked?: () => void;
   /** Opens evidence by INDEX, re-signed at click time — see lib/documents. */
   onOpen: (index: number) => void;
 }) {
@@ -542,10 +576,97 @@ function AppealRow({
               <HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={2} />
               Waive
             </Button>
+            {appeal.withdrawalKind === "no_show" && onWorked && (
+              <Button size="xs" variant="outline" onClick={onWorked}>
+                They did work
+              </Button>
+            )}
           </div>
         )}
       </td>
     </tr>
+  );
+}
+
+/** A no-show who did work: our team enters the real times, then the shift is paid. */
+function WorkedDialog({
+  appeal,
+  onOpenChange,
+  onConfirm,
+  isPending,
+}: {
+  appeal: AppealReview | null;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: (checkInAt: string, clockOutAt: string) => void;
+  isPending: boolean;
+}) {
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [opened, setOpened] = useState<string | null>(null);
+
+  // Starts on the booked times each time a new appeal opens.
+  if (appeal && opened !== appeal.withdrawalId) {
+    setOpened(appeal.withdrawalId);
+    setStart(appeal.shiftStart ?? "");
+    setEnd(appeal.shiftEnd ?? "");
+  }
+
+  const day = appeal?.shiftOnDate;
+  const valid = Boolean(day && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end) && start !== end);
+
+  const submit = () => {
+    if (!day || !valid) return;
+    const inAt = new Date(`${day}T${start}:00+08:00`);
+    let outAt = new Date(`${day}T${end}:00+08:00`);
+    // Clock-out before clock-in means it ran past midnight.
+    if (outAt <= inAt) outAt = new Date(outAt.getTime() + 86_400_000);
+    onConfirm(inAt.toISOString(), outAt.toISOString());
+  };
+
+  return (
+    <Dialog open={!!appeal} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>They did work this shift</DialogTitle>
+          <DialogDescription>
+            {appeal && (
+              <>
+                <span className="font-medium text-foreground">
+                  {appeal.candidateName ?? "This worker"}
+                </span>
+                , {appeal.roleName ?? "shift"} on{" "}
+                {appeal.shiftOnDate ? date(appeal.shiftOnDate) : "an unknown date"}
+                {appeal.shiftStart && appeal.shiftEnd
+                  ? `, booked ${appeal.shiftStart} to ${appeal.shiftEnd}`
+                  : ""}
+                . The no-show and its strike are removed and the shift is paid. Pay follows the
+                usual rule: time from the shift start, never more than the booking. If the seat
+                money already went back to the employer, it is taken from their coins. If they do
+                not have enough, nothing changes.
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1 text-sm">
+            Clock-in
+            <Input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            Clock-out
+            <Input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isPending}>
+            Back
+          </Button>
+          <Button size="sm" onClick={submit} disabled={isPending || !valid}>
+            {isPending ? "Saving…" : "Remove no-show and pay"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -730,8 +851,8 @@ function AccountDecisionDialog({
                 </span>{" "}
                 has {decision.appeal.strikes} strike
                 {decision.appeal.strikes === 1 ? "" : "s"} standing and has
-                worked {decision.appeal.shiftsDone} shift
-                {decision.appeal.shiftsDone === 1 ? "" : "s"}.{" "}
+                worked{" "}
+                {`${decision.appeal.shiftsDone} shift${decision.appeal.shiftsDone === 1 ? "" : "s"}`}.{" "}
                 {granting ? (
                   <>
                     Unblocking clears the suspension and any active timed

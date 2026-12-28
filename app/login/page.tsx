@@ -35,20 +35,19 @@ export default function LoginPage() {
                   Reviews that need a person.
                 </p>
                 <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-                  Sign in to review the certificates candidates upload before
-                  they apply for work, and to confirm the bank transfers that
-                  credit an employer&apos;s coins.
+                  Sign in to check IDs, certificates, clock-ins and payout
+                  details, and to confirm the bank transfers that add an
+                  employer&apos;s coins.
                 </p>
               </div>
               <div className="grid gap-4 text-sm">
                 <div className="rounded-3xl border border-border bg-background p-4">
                   <p className="font-medium text-foreground">
-                    Certificate reviews
+                    Worker checks
                   </p>
                   <p className="mt-1 text-muted-foreground">
-                    Staff check that each licence is genuine, current and
-                    belongs to the holder. Reviews are worked oldest first, so
-                    no candidate waits too long to apply for shifts.
+                    Staff check IDs, certificates, selfies and payout details.
+                    The oldest are worked first, so nobody waits too long.
                   </p>
                 </div>
                 <div className="rounded-3xl border border-border bg-background p-4">

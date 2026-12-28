@@ -285,9 +285,13 @@ function StaffSection() {
 }
 
 function CodeCell({ code }: { code: string }) {
+  // The icon turns into a tick for 2 seconds, so the copy shows even if the toast is missed.
+  const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
       toast.success("Code copied");
     } catch {
       toast.error("Could not copy the code");
@@ -297,8 +301,14 @@ function CodeCell({ code }: { code: string }) {
   return (
     <span className="flex min-w-0 items-center gap-1">
       <span className="truncate font-mono text-xs select-all">{code}</span>
-      <Button variant="ghost" size="icon-xs" aria-label={`Copy ${code}`} onClick={copy}>
-        <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={copied ? `${code} copied` : `Copy ${code}`}
+        title={copied ? "Copied" : "Copy code"}
+        onClick={copy}
+      >
+        <HugeiconsIcon icon={copied ? CheckmarkCircle02Icon : Copy01Icon} strokeWidth={2} />
       </Button>
     </span>
   );
@@ -530,7 +540,7 @@ function ReferralsSection() {
               <span className="font-medium text-foreground">
                 {deleting.referrer.name ?? "The referrer"}
               </span>{" "}
-              will stop earning on{" "}
+              will stop earning from the shifts of{" "}
               <span className="font-medium text-foreground">
                 {deleting.referred.name ?? "this account"}
               </span>

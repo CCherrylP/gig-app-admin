@@ -359,7 +359,12 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
         return;
       }
 
-      downloadBankFile(final.lines, valueDate, answer.batch, answer.payer);
+      try {
+        await downloadBankFile(final.lines, valueDate, answer.batch, answer.payer);
+      } catch {
+        toast.error("The rows are marked as exported but the file did not download. Download it again.");
+        return;
+      }
       toast.success(`Downloaded batch ${batchId(answer.batch)}.`);
       if (again) toast.warning("This file includes people from an earlier file. Upload only one of them.");
       setOpen(false);

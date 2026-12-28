@@ -10,7 +10,7 @@ import { fetchWithAuth } from "./api";
 //
 // Shapes copied from gig-app-api's contract/admin.ts. Keep them in step.
 
-export type CheckInMethod = "code" | "selfie";
+export type CheckInMethod = "code" | "selfie" | "manual";
 export type SelfieReview = "pending" | "approved" | "rejected";
 export type AttendanceFilter =
   | "attention"

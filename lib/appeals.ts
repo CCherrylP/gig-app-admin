@@ -44,6 +44,11 @@ export interface AppealReview {
   /** 'YYYY-MM-DD' — the day the shift was on, which is the date the MC has to
    *  cover. */
   shiftOnDate: string | null;
+  /** 'no_show' or a late drop. Only a no-show can be marked as worked. */
+  withdrawalKind?: string;
+  /** Booked start and end, 'HH:MM'. */
+  shiftStart?: string | null;
+  shiftEnd?: string | null;
 }
 
 export interface AppealsResponse {
@@ -62,6 +67,14 @@ export function decideAppeal(
   return fetchWithAuth<AppealsResponse>(`/admin/appeals/${withdrawalId}`, {
     method: "PATCH",
     body: JSON.stringify({ outcome }),
+  });
+}
+
+/** A no-show who did work: lifts the strike and pays the shift at these times (ISO, SGT offset). */
+export function markAppealWorked(withdrawalId: string, checkInAt: string, clockOutAt: string) {
+  return fetchWithAuth<AppealsResponse>(`/admin/appeals/${withdrawalId}/worked`, {
+    method: "POST",
+    body: JSON.stringify({ checkInAt, clockOutAt }),
   });
 }
 

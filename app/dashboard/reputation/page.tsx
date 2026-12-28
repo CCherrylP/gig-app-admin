@@ -66,17 +66,16 @@ export default function ReputationPage() {
   const [tab, setTab] = useState<Tab>("blacklist");
   const [search, setSearch] = useState("");
 
+  // Both load on every tab, so the stat cards show a number instead of "-".
   const blocks = useQuery({
     queryKey: ["blocks", "all"],
     queryFn: () => listBlocks("all"),
-    enabled: tab === "blacklist",
   });
 
   const about = tab === "companies" ? "companies" : "candidates";
   const ratings = useQuery({
     queryKey: ["ratings", about],
     queryFn: () => listRatings(about),
-    enabled: tab !== "blacklist",
   });
 
   const term = search.trim().toLowerCase();
