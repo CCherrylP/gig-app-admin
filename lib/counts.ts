@@ -42,6 +42,8 @@ export interface AdminCounts {
   /** Shifts past the 7-day deadline, not paid because the selfie needs a check.
    *  Missing on an older API. */
   unpaidReviewCount?: number;
+  /** Unpaid invoices with no receipt yet. Only a "new" dot in the sidebar. Missing on an older API. */
+  invoicesNew?: number;
 }
 
 export function adminCounts() {

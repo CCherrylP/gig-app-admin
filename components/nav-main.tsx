@@ -29,6 +29,8 @@ export interface NavItem {
   url: string;
   icon?: React.ReactNode;
   badge?: number;
+  /** A plain red dot for something new that isn't a count, e.g. a new unpaid invoice. */
+  dot?: boolean;
   /** Other pages that should also highlight this item. */
   match?: string[];
   // When present, the item renders as a collapsible group of sub-links instead
@@ -45,8 +47,18 @@ export interface NavItem {
     badge?: number;
     /** How many of those arrived since this queue was last opened. */
     fresh?: number;
+    dot?: boolean;
   }[];
 }
+
+/** The plain red dot. Titled, so hovering says what it means. */
+const NewDot = ({ className }: { className?: string }) => (
+  <span
+    title="New unpaid invoice"
+    aria-label="New unpaid invoice"
+    className={cn("inline-block size-2 shrink-0 rounded-full bg-red-500", className)}
+  />
+);
 
 export function NavMain({
   items,
@@ -125,6 +137,9 @@ function NavCollapsible({
   // group still says when something inside it is waiting.
   const [open, setOpen] = React.useState(false);
   const [prevChildActive, setPrevChildActive] = React.useState(childActive);
+  const hasBadge = item.badge != null && item.badge > 0;
+  // The dot only when there is no number: the number already draws the eye.
+  const showDot = Boolean(item.dot) && !hasBadge;
 
   // Auto-expand when navigating to one of the children (e.g. via a direct link).
   // Adjusted during render rather than in an effect to avoid a cascading render.
@@ -154,13 +169,14 @@ function NavCollapsible({
                   positioned badge would land underneath it.
                   `ml-auto` moves to the badge so the chevron stays last. */}
               <CountBadge count={item.badge} className="ml-auto" />
+              {showDot && <NewDot className="ml-auto" />}
               <HugeiconsIcon
                 icon={ArrowRight01Icon}
                 strokeWidth={2}
                 className={cn(
                   "size-4 shrink-0 transition-transform duration-200",
                   // Only claims the gap when no badge has already taken it.
-                  item.badge != null && item.badge > 0 ? "ml-1.5" : "ml-auto",
+                  hasBadge || showDot ? "ml-1.5" : "ml-auto",
                   open && "rotate-90",
                 )}
               />
@@ -175,6 +191,9 @@ function NavCollapsible({
           count={item.badge}
           className="absolute -top-0.5 right-0 hidden ring-sidebar group-data-[collapsible=icon]:inline-flex"
         />
+        {showDot && (
+          <NewDot className="absolute top-0.5 right-0.5 hidden ring-2 ring-sidebar group-data-[collapsible=icon]:inline-block" />
+        )}
 
         <CollapsibleContent>
           <SidebarMenuSub>
@@ -197,6 +216,7 @@ function NavCollapsible({
                       {child.fresh > 99 ? "99+" : child.fresh} new
                     </span>
                   )}
+                  {child.dot && <NewDot />}
                   {child.badge != null && child.badge > 0 && (
                     <span className="ml-auto shrink-0 rounded-full bg-primary/10 px-1.5 text-xs font-bold leading-5 tabular-nums text-primary">
                       {child.badge}

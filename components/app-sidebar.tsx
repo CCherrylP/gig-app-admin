@@ -67,6 +67,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // What arrived since each queue was last opened, for the red "new" marks.
   const seen = useSeen();
 
+  // A new unpaid invoice since Invoices was last opened. A dot, since it waits on the employer.
+  const newInvoice = freshIn(seen, counts, "invoicesNew") > 0;
+
   // Opens on the first tab with something waiting, so a click lands on work.
   const firstWaiting =
     REVIEW_TABS.find((tab) => (counts?.[tab.count] ?? 0) > 0)?.url ?? REVIEW_TABS[0].url;
@@ -148,12 +151,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       match: urlsOf(MONEY_TABS),
       icon: <HugeiconsIcon icon={Wallet01Icon} strokeWidth={2} />,
       badge: counts?.invoices,
+      dot: newInvoice,
       children: MONEY_TABS.map((tab) => ({
         title: tab.label,
         url: tab.url,
         match: tab.match,
         badge: tab.countKey ? counts?.[tab.countKey] : undefined,
         fresh: tab.countKey ? freshIn(seen, counts, tab.countKey) : 0,
+        dot: tab.countKey === "invoices" && newInvoice,
       })),
     },
     {
