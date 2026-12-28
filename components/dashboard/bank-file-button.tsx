@@ -29,8 +29,10 @@ import {
   lastBankFileDownload,
   nextMonday,
   rowIdsFor,
+  splitBankFile,
   stampBankExport,
   valueDateProblem,
+  type BankFileLine,
 } from "@/lib/bank-file";
 import { FormField } from "@/components/dashboard/form";
 import { money } from "@/lib/format";
@@ -104,6 +106,27 @@ function PersonRow({ name, note, cents }: { name: string; note?: string; cents: 
       </div>
       <span className="shrink-0 text-sm tabular-nums">{money(cents)}</span>
     </li>
+  );
+}
+
+/** The people in one of the two files, with its count and total. */
+function FileGroup({ title, lines }: { title: string; lines: BankFileLine[] }) {
+  if (lines.length === 0) return null;
+  const total = lines.reduce((sum, line) => sum + line.cents, 0);
+  return (
+    <div className="space-y-1.5">
+      <p className="flex justify-between gap-3 text-sm">
+        <span className="font-medium">{title}</span>
+        <span className="text-muted-foreground">
+          {people(lines.length)} · <span className="tabular-nums">{money(total)}</span>
+        </span>
+      </p>
+      <ul className="divide-y rounded-lg border px-4">
+        {lines.map((line) => (
+          <PersonRow key={line.candidateId} name={line.name} cents={line.cents} />
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -322,6 +345,7 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
   const earlier = useMemo(() => exportedPeople(rows), [rows]);
   const plan = useMemo(() => bankFilePlan(again ? rows : fresh), [again, rows, fresh]);
   const total = plan.lines.reduce((sum, line) => sum + line.cents, 0);
+  const split = useMemo(() => splitBankFile(plan.lines), [plan.lines]);
   const everyone = useMemo(() => bankFilePlan(rows), [rows]);
   const anyReady = everyone.lines.length + everyone.skipped.length > 0;
   const dateProblem = valueDate ? valueDateProblem(valueDate) : "Pick a payment date.";
@@ -354,18 +378,19 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
         toast.error("No one is left to include in the file. Reload the page to see who was exported.");
         return;
       }
-      if (answer.batch == null) {
-        toast.error("Could not get a batch number. Try again.");
+      if (!answer.batches) {
+        toast.error("The server needs an update before it can make the DBS and FAST files.");
         return;
       }
 
       try {
-        await downloadBankFile(final.lines, valueDate, answer.batch, answer.payer);
+        await downloadBankFile(final.lines, valueDate, answer.batches, answer.payer);
       } catch {
         toast.error("The rows are marked as exported but the file did not download. Download it again.");
         return;
       }
-      toast.success(`Downloaded batch ${batchId(answer.batch)}.`);
+      const numbers = [answer.batches.dbs, answer.batches.fast].filter((n) => n != null).map((n) => batchId(n));
+      toast.success(`Downloaded ${numbers.length === 1 ? "batch" : "batches"} ${numbers.join(" and ")}.`);
       if (again) toast.warning("This file includes people from an earlier file. Upload only one of them.");
       setOpen(false);
     } catch (cause) {
@@ -398,8 +423,8 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
           <DialogHeader>
             <DialogTitle>Download bank file</DialogTitle>
             <DialogDescription>
-              Send the file to accounts to upload to the bank. Mark people as paid here once
-              accounts confirm.
+              You get one zip with a DBS file and a FAST file, each as CSV and Excel. Send it to
+              accounts to upload to the bank. Mark people as paid here once accounts confirm.
             </DialogDescription>
           </DialogHeader>
 
@@ -436,11 +461,10 @@ export function BankFileButton({ rows }: { rows: PayrollRow[] }) {
               }
             >
               {plan.lines.length > 0 ? (
-                <ul className="divide-y rounded-lg border px-4">
-                  {plan.lines.map((line) => (
-                    <PersonRow key={line.candidateId} name={line.name} cents={line.cents} />
-                  ))}
-                </ul>
+                <div className="space-y-4">
+                  <FileGroup title="DBS file (DBS and POSB accounts)" lines={split.dbs} />
+                  <FileGroup title="FAST file (other banks)" lines={split.fast} />
+                </div>
               ) : (
                 <p className="rounded-lg border px-4 py-3 text-sm text-muted-foreground">
                   No one can go in the file right now.
