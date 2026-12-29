@@ -42,6 +42,8 @@ const ACTION_LABELS: Record<string, string> = {
   "payroll.report": "Viewed payroll",
   "payroll.workbook": "Downloaded payroll sheet",
   "payroll.bank_export": "Exported bank file",
+  "payroll.bank_file_zip": "Downloaded bank file zip",
+  "question.hidden": "Hid or showed a job question",
   "attendance.photo": "Opened attendance photo",
   "attendance.approve": "Approved selfie",
   "attendance.reject": "Rejected selfie",

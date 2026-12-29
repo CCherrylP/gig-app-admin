@@ -15,8 +15,10 @@ export interface BankExportResponse {
   rows: PayrollRow[];
   /** Ready rows an earlier file already had. */
   alreadyExported: PayrollRow[];
-  /** This file's running batch number from the server (1, 2, 3...). Null when `rows` is empty. */
+  /** The first of `batches`. Only for older servers. */
   batch: number | null;
+  /** Each file's running batch number (1, 2, 3...). Null when that file pays nobody. */
+  batches?: Record<BankFileKind, number | null>;
   /** Who pays, as saved in admin settings. */
   payer: BankFilePayer;
 }
@@ -49,10 +51,17 @@ const NOT_VERIFIED: Partial<Record<PayoutVerification, string>> = {
 };
 
 // The bulk-payment CSV, laid out like the sample accounts sent (2026-12-17):
-//   HEADER,<created DDMMYYYY>,<org id>,<our name>
-//   PAYMENT,GPP,<our account>,SGD,<reference>,SGD,<batch>,<pay date>,<name>,<account>,<swift>,<amount>,22,SALA
+//   HEADER,<pay date DDMMYYYY>,<org id>,<our name>
+//   PAYMENT,<SPE|GPP>,<our account>,SGD,<reference>,SGD,<batch>,<pay date>,<name>,<account>,<swift>,<amount>,22,SALA
 //   TRAILER,<count>,<total>
+// Two files (28 Dec): DBS/POSB accounts are SPE, every other bank is GPP (FAST).
 // No title row, no quotes. Values never hold a comma, so nothing needs escaping.
+
+/** "dbs" pays DBS and POSB accounts, "fast" pays every other bank. */
+export type BankFileKind = "dbs" | "fast";
+
+const PRODUCT: Record<BankFileKind, string> = { dbs: "SPE", fast: "GPP" };
+const FILE_LABEL: Record<BankFileKind, string> = { dbs: "DBS", fast: "FAST" };
 
 /** Who is paying. Saved in admin settings and edited in the bank file dialog. */
 export interface BankFilePayer {
@@ -83,6 +92,16 @@ const SWIFT: Record<string, string> = {
 
 /** A bank name's SWIFT code, or null if the bank file can't pay it. */
 export const bankCode = (bank: string | null) => (bank && SWIFT[bank]) || null;
+
+/** Which file a person goes in. Must match the API's isDbsRow. */
+export const fileKindOf = (line: BankFileLine): BankFileKind =>
+  line.swift === SWIFT["DBS / POSB"] ? "dbs" : "fast";
+
+/** The lines of each file, in the order they were given. */
+export const splitBankFile = (lines: BankFileLine[]): Record<BankFileKind, BankFileLine[]> => ({
+  dbs: lines.filter((line) => fileKindOf(line) === "dbs"),
+  fast: lines.filter((line) => fileKindOf(line) === "fast"),
+});
 
 export interface BankFileLine {
   candidateId: string;
@@ -166,26 +185,40 @@ export function bankFilePlan(rows: PayrollRow[]) {
   return { lines, skipped };
 }
 
-/** Download the file as Excel, built by the API with every cell as text,
- *  so account numbers never turn into "4E+11" and keep every digit. */
+/** "00012. MCI CAREER SERVICES PTE LTD (DBS)", like the file names accounts uses. */
+export const bankFileName = (kind: BankFileKind, batch: number, payer: BankFilePayer) => {
+  const company = clean(payer.name).replace(/[^A-Z0-9 .()-]/g, "").slice(0, 50).trim();
+  return `${batchId(batch)}.${company ? ` ${company}` : ""} (${FILE_LABEL[kind]})`;
+};
+
+/** Download one zip from the API: the DBS file and the FAST file, each as CSV
+ *  (to upload) and Excel (to check). Every Excel cell is text, so numbers keep every digit. */
 export async function downloadBankFile(
   lines: BankFileLine[],
   valueDate: string,
-  batch: number,
+  batches: Record<BankFileKind, number | null>,
   payer: BankFilePayer,
 ) {
-  const name = `bank-payroll-${batchId(batch)}-${valueDate}`;
+  const split = splitBankFile(lines);
+  const files = (["dbs", "fast"] as const).flatMap((kind) => {
+    const batch = batches[kind];
+    if (split[kind].length === 0) return [];
+    if (batch == null) throw new Error("Could not get a batch number. Try again.");
+    return [{ name: bankFileName(kind, batch, payer), rows: bankFileRows(split[kind], valueDate, batch, payer, kind) }];
+  });
+
   const token = await getAccessToken();
   if (!token) throw new Error("Session ended");
 
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports/payroll/bank-file.xlsx`, {
+  const name = `bank-payroll-${valueDate}`;
+  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/reports/payroll/bank-file.zip`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ rows: bankFileRows(lines, valueDate, batch, payer), name }),
+    body: JSON.stringify({ files, name }),
   });
   if (!res.ok) throw new Error("Could not build the bank file. Try again.");
 
-  saveBlob(`${name}.xlsx`, await res.blob());
+  saveBlob(`${name}.zip`, await res.blob());
   rememberBankFileDownload(
     lines.length,
     lines.reduce((sum, line) => sum + line.cents, 0),
@@ -242,37 +275,34 @@ function rememberBankFileDownload(people: number, cents: number) {
   }
 }
 
-/** The file as CSV text. `valueDate` is 'YYYY-MM-DD', the day the money lands. */
+/** One file as CSV text. `valueDate` is 'YYYY-MM-DD', the day the money lands. */
 export function bankFile(
   lines: BankFileLine[],
   valueDate: string,
   batch: number,
   payer: BankFilePayer,
-  now = new Date(),
+  kind: BankFileKind = "fast",
 ) {
-  return bankFileRows(lines, valueDate, batch, payer, now).map((row) => row.join(",")).join("\r\n") + "\r\n";
+  return bankFileRows(lines, valueDate, batch, payer, kind).map((row) => row.join(",")).join("\r\n") + "\r\n";
 }
 
-/** The file's rows and cells, the same for the CSV and the Excel file. */
+/** One file's rows and cells, the same for the CSV and the Excel copy.
+ *  The HEADER date is the payment date, as accounts asked (28 Dec). */
 export function bankFileRows(
   lines: BankFileLine[],
   valueDate: string,
   batch: number,
   payer: BankFilePayer,
-  now = new Date(),
+  kind: BankFileKind = "fast",
 ): string[][] {
-  const sg = (options: Intl.DateTimeFormatOptions) =>
-    now.toLocaleString("en-GB", { timeZone: "Asia/Singapore", ...options });
-  const created = sg({ day: "2-digit" }) + sg({ month: "2-digit" }) + sg({ year: "numeric" });
-
   const reference = batchReference(batch, valueDate);
   const total = lines.reduce((sum, line) => sum + line.cents, 0);
 
   const rows = [
-    ["HEADER", created, payer.orgId, clean(payer.name)],
+    ["HEADER", ddmmyyyy(valueDate), payer.orgId, clean(payer.name)],
     ...lines.map((line) => [
       "PAYMENT",
-      "GPP",
+      PRODUCT[kind],
       payer.account,
       "SGD",
       reference,

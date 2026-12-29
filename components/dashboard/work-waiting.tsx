@@ -253,6 +253,8 @@ function useSinceLastVisit(counts: AdminCounts | undefined) {
     for (const tab of INBOX_TABS) {
       if (tab.countKey && pathname.startsWith(tab.url)) markSeen(tab.countKey, counts[tab.countKey] ?? 0);
     }
+    // Opening Invoices clears the "new invoice" dot.
+    if (pathname.startsWith("/dashboard/invoices")) markSeen("invoicesNew", counts.invoicesNew ?? 0);
   }, [counts, pathname]);
 }
 
