@@ -50,12 +50,9 @@ const NOT_VERIFIED: Partial<Record<PayoutVerification, string>> = {
   unverified: "No account proof sent",
 };
 
-// The bulk-payment CSV, laid out like the sample accounts sent (2026-12-17):
-//   HEADER,<pay date DDMMYYYY>,<org id>,<our name>
-//   PAYMENT,<SPE|GPP>,<our account>,SGD,<reference>,SGD,<batch>,<pay date>,<name>,<account>,<swift>,<amount>,22,SALA
-//   TRAILER,<count>,<total>
-// Two files (28 Dec): DBS/POSB accounts are SPE, every other bank is GPP (FAST).
-// No title row, no quotes. Values never hold a comma, so nothing needs escaping.
+// DBS bulk payment (UFF) CSV, matching accounts' own files (30 Dec). Each value has a fixed column
+// and every row is 43 columns, empty ones included. DBS reads by position, so never shift them.
+// Two files (28 Dec): DBS/POSB accounts are SPE, every other bank is GPP (FAST). No title row.
 
 /** "dbs" pays DBS and POSB accounts, "fast" pays every other bank. */
 export type BankFileKind = "dbs" | "fast";
@@ -298,29 +295,36 @@ export function bankFileRows(
   const reference = batchReference(batch, valueDate);
   const total = lines.reduce((sum, line) => sum + line.cents, 0);
 
-  const rows = [
-    ["HEADER", ddmmyyyy(valueDate), payer.orgId, clean(payer.name)],
-    ...lines.map((line) => [
-      "PAYMENT",
-      PRODUCT[kind],
-      payer.account,
-      "SGD",
-      reference,
-      "SGD",
-      batchId(batch),
-      ddmmyyyy(valueDate),
-      clean(line.name),
-      line.account,
-      line.swift,
-      dollars(line.cents),
-      "22",
-      "SALA",
-    ]),
-    ["TRAILER", String(lines.length), dollars(total)],
+  return [
+    uffRow({ 1: "HEADER", 2: ddmmyyyy(valueDate), 3: payer.orgId, 4: clean(payer.name) }),
+    ...lines.map((line) =>
+      uffRow({
+        1: "PAYMENT",
+        2: PRODUCT[kind],
+        3: payer.account,
+        4: "SGD",
+        5: reference,
+        6: "SGD",
+        7: batchId(batch),
+        8: ddmmyyyy(valueDate),
+        [UFF.name]: clean(line.name),
+        [UFF.account]: line.account,
+        [UFF.swift]: line.swift,
+        [UFF.amount]: dollars(line.cents),
+        [UFF.transactionCode]: "22",
+        [UFF.purpose]: "SALA",
+      }),
+    ),
+    uffRow({ 1: "TRAILER", 2: String(lines.length), 3: dollars(total) }),
   ];
-
-  return rows;
 }
+
+/** Column numbers (from 1) in accounts' DBS template. The last one, purpose, sets the row width. */
+export const UFF = { name: 11, account: 16, swift: 21, amount: 28, transactionCode: 33, purpose: 43 } as const;
+
+/** A 43-cell row with each value in its column and the rest empty. */
+const uffRow = (cells: Record<number, string>) =>
+  Array.from({ length: UFF.purpose }, (_, i) => cells[i + 1] ?? "");
 
 /** 17550 -> "175.50". Whole cents, so no float rounding. */
 const dollars = (cents: number) =>
